@@ -1,0 +1,191 @@
+{
+  "pageId": "103:2",
+  "page": "#25 AIGC 作品标识和版权自查工具",
+  "startingPoints": [
+    {
+      "nodeId": "105:71",
+      "name": "印核 · 批量检查"
+    }
+  ],
+  "linkFormat": [
+    "control",
+    "action",
+    "destinationNodeId"
+  ],
+  "frames": [
+    {
+      "id": "105:71",
+      "name": "01",
+      "width": 1586,
+      "height": 992,
+      "textCount": 54,
+      "links": [
+        [
+          "档案入口",
+          "NAVIGATE",
+          "105:75"
+        ],
+        [
+          "开始检查",
+          "NAVIGATE",
+          "105:72"
+        ],
+        [
+          "缩略图 / 江上",
+          "NAVIGATE",
+          "105:72"
+        ],
+        [
+          "打开作品",
+          "NAVIGATE",
+          "105:72"
+        ],
+        [
+          "缩略图 / 晴丘",
+          "NAVIGATE",
+          "105:73"
+        ],
+        [
+          "打开作品",
+          "NAVIGATE",
+          "105:73"
+        ],
+        [
+          "打开作品",
+          "NAVIGATE",
+          "105:75"
+        ],
+        [
+          "打开作品",
+          "NAVIGATE",
+          "105:75"
+        ],
+        [
+          "打开作品",
+          "NAVIGATE",
+          "105:75"
+        ]
+      ],
+      "mainScreen": "批量检查"
+    },
+    {
+      "id": "105:72",
+      "name": "02",
+      "width": 1586,
+      "height": 992,
+      "textCount": 26,
+      "links": [
+        [
+          "档案入口",
+          "NAVIGATE",
+          "105:75"
+        ],
+        [
+          "返回列表",
+          "NAVIGATE",
+          "105:71"
+        ],
+        [
+          "确认复核",
+          "NAVIGATE",
+          "105:71"
+        ]
+      ],
+      "mainScreen": "显式标识定位"
+    },
+    {
+      "id": "105:73",
+      "name": "03",
+      "width": 1586,
+      "height": 992,
+      "textCount": 38,
+      "links": [
+        [
+          "档案入口",
+          "NAVIGATE",
+          "105:75"
+        ],
+        [
+          "返回列表",
+          "NAVIGATE",
+          "105:71"
+        ],
+        [
+          "另存副本",
+          "NAVIGATE",
+          "105:74"
+        ]
+      ],
+      "mainScreen": "授权补标预览"
+    },
+    {
+      "id": "105:74",
+      "name": "04",
+      "width": 1586,
+      "height": 992,
+      "textCount": 38,
+      "links": [
+        [
+          "档案入口",
+          "NAVIGATE",
+          "105:75"
+        ],
+        [
+          "返回列表",
+          "NAVIGATE",
+          "105:71"
+        ],
+        [
+          "查看档案",
+          "NAVIGATE",
+          "105:75"
+        ]
+      ],
+      "mainScreen": "隐式标识读回比对"
+    },
+    {
+      "id": "105:75",
+      "name": "05",
+      "width": 1586,
+      "height": 992,
+      "textCount": 45,
+      "links": [
+        [
+          "队列入口",
+          "NAVIGATE",
+          "105:71"
+        ],
+        [
+          "导出登记表 CSV",
+          "OVERLAY",
+          "106:1418"
+        ],
+        [
+          "档案 / 江上",
+          "NAVIGATE",
+          "105:72"
+        ],
+        [
+          "保存登记",
+          "NAVIGATE",
+          "105:71"
+        ]
+      ],
+      "mainScreen": "作品档案与导出"
+    },
+    {
+      "id": "106:1418",
+      "name": "浮层 · 导出登记表",
+      "width": 550,
+      "height": 300,
+      "textCount": 5,
+      "links": [
+        [
+          "返回档案",
+          "CLOSE",
+          null
+        ]
+      ]
+    }
+  ]
+}
