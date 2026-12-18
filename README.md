@@ -2,7 +2,7 @@
 
 **SAIG #25　/　T04 文化创意与内容**　·　江岸区墨以文化
 
-[打开公开评委页](https://zhengsuanfa.github.io/saig-25-aigc-check/)　·　[题目及评分](BRIEF.md)　·　[下载实测材料](docs/kit.zip)　·　[Figma 画布](https://www.figma.com/design/o9pyJblk2NvUkRUOFDsgUY/数命科技?node-id=103-2)　·　[播放原型](https://www.figma.com/proto/o9pyJblk2NvUkRUOFDsgUY/数命科技?page-id=103%3A2&node-id=105-71&starting-point-node-id=105%3A71&scaling=scale-down)
+[仓库内评委手册](https://github.com/zhengsuanfa/saig-25-aigc-check/blob/main/JUDGE.md)　·　[题目及评分](BRIEF.md)　·　[下载实测材料](https://raw.githubusercontent.com/zhengsuanfa/saig-25-aigc-check/main/docs/kit.zip)　·　[Figma 画布](https://www.figma.com/design/o9pyJblk2NvUkRUOFDsgUY/数命科技?node-id=103-2)　·　[播放原型](https://www.figma.com/proto/o9pyJblk2NvUkRUOFDsgUY/数命科技?page-id=103%3A2&node-id=105-71&starting-point-node-id=105%3A71&scaling=scale-down)
 
 先对二十张图做盲测，再给授权样本另存带标识的副本。最后用独立读取器核对元数据，检查来源表能否导出。
 
@@ -10,7 +10,7 @@
 
 ## 评委使用
 
-1. 打开上方评委页，按 01–05 讲解，原型不可用时直接在页面切换图片。
+1. 下载仓库、解压并打开 docs/index.html，或阅读上方评委手册，按 01–05 讲解，原型不可用时直接在页面切换图片。
 2. 下载材料，用独立运行的待测产品现场操作。展开预期核对，记录通过、未通过或未测，导出本地 JSON。
 3. 盲测前只下载 blind-20.zip，先记录预测，再展开答案。几何卡为程序合成测试数据，标识是测试变量，不是检测或合规结论；后 3 项不计入 20 图正确率。
 
