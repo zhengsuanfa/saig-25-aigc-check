@@ -8,11 +8,13 @@ API_PORT="${API_PORT:-8125}"; WEB_PORT="${WEB_PORT:-5125}"
 for p in "$API_PORT" "$WEB_PORT"; do
   if ! port_free "$p"; then echo "port $p is already in use (run scripts/stop.sh, or free it)"; exit 1; fi
 done
-# SAIG key: backend/.env (git-ignored) or the environment. If neither has one, try the macOS keychain item
-# silently; on failure SAIG simply stays "未配置". The value is never echoed.
-if [ -z "${SAIG_API_KEY:-}" ] && ! grep -q '^SAIG_API_KEY=..*' "$BACKEND/.env" 2>/dev/null; then
+# SAIG key: backend/.env (git-ignored) or the environment. If neither has one and both
+# SAIG_KEYCHAIN_SERVICE and SAIG_KEYCHAIN_ACCOUNT are set, try that macOS keychain item silently;
+# if either is unset the keychain is skipped. On failure SAIG simply stays "未配置". The value is never echoed.
+if [ -z "${SAIG_API_KEY:-}" ] && ! grep -q '^SAIG_API_KEY=..*' "$BACKEND/.env" 2>/dev/null \
+   && [ -n "${SAIG_KEYCHAIN_SERVICE:-}" ] && [ -n "${SAIG_KEYCHAIN_ACCOUNT:-}" ]; then
   set +x
-  if k="$(security find-generic-password -s SAIG-2026-Claude-Code -a qidu -w 2>/dev/null)" && [ -n "$k" ]; then export SAIG_API_KEY="$k"; fi
+  if k="$(security find-generic-password -s "$SAIG_KEYCHAIN_SERVICE" -a "$SAIG_KEYCHAIN_ACCOUNT" -w 2>/dev/null)" && [ -n "$k" ]; then export SAIG_API_KEY="$k"; fi
   unset k
 fi
 cd "$BACKEND"

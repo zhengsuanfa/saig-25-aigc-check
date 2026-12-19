@@ -1,17 +1,65 @@
-# 印核 · AIGC 作品标识和版权自查工具
+<div align="center">
 
-印核是一个在本机运行的图片自查工具，给要发布 AI 生成图片的文化内容团队用。它用本地 OCR 检查图片像素里有没有“AI 生成”类显式标识；确认授权后另存带显式标识的新副本；把隐式标识写进副本的 XMP，再用独立进程读回逐字段比对；最后登记每件作品的素材来源，导出 CSV 并可再导入。另有评委页 `/judge`，可做盲测封存评分、逐题实测和报告导出。
+# 印核
 
-SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区墨以文化）。
+**AIGC 作品标识和版权自查工具**
+
+SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区墨以文化）
+
+[![真实接入 SAIG](https://img.shields.io/badge/SAIG-%E7%9C%9F%E5%AE%9E%E6%8E%A5%E5%85%A5-2ea44f)](#真实接入-api-声明)
+![本机模型 PP-OCRv4](https://img.shields.io/badge/%E6%9C%AC%E6%9C%BA%E6%A8%A1%E5%9E%8B-PP--OCRv4-blue)
+![SAIG 模型 qwen4-max](https://img.shields.io/badge/SAIG%20%E6%A8%A1%E5%9E%8B-qwen4--max-blue)
+![测试 后端 428 · E2E 25 通过](https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-%E5%90%8E%E7%AB%AF%20428%20%C2%B7%20E2E%2025%20%E9%80%9A%E8%BF%87-brightgreen)
+![仓库不含密钥](https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E4%B8%8D%E5%90%AB%E5%AF%86%E9%92%A5-lightgrey)
+
+[在线演示](https://saig-25-aigc-check.netlify.app) · [演示视频](#赛题对应) · [评委页面](https://saig-25-aigc-check.netlify.app/judge) · [快速开始](#快速开始)
+
+</div>
+
+<p align="center"><img src="evidence/02-locate-label.png" width="860" alt="印核显式标识定位：本机 OCR 在右下角找到“AI 生成”，显示识别框、400% 放大、位置和置信度"></p>
+
+印核在本机运行，给要发布 AI 生成图片的文化内容团队用。它用本地 OCR 检查图片像素里有没有“AI 生成”类显式标识；确认授权后另存带显式标识的新副本；把隐式标识写进副本的 XMP，再用独立进程读回逐字段比对；最后登记每件作品的素材来源，导出 CSV 并可再导入。另有评委页 `/judge`，可做盲测封存评分、逐题实测和报告导出。
 
 > 检测与登记不是法律意见，也不是版权确权；“未检出”不代表非 AI 生成。本工具**不提供**任何去除、遮挡或覆盖已有标识的功能。
 
 | 评审入口 | 地址 |
 |---|---|
-| 在线演示 | https://saig-25-aigc-check.netlify.app （静态只读版，见「线上演示版」） |
+| 在线演示 | https://saig-25-aigc-check.netlify.app （静态只读快照，不调用模型，见「线上演示版」） |
 | 代码仓库 | https://github.com/zhengsuanfa/saig-25-aigc-check/tree/feat/saig-25 |
 | 演示视频 | 见下方「赛题对应」 |
 | 评委页面 | 线上 https://saig-25-aigc-check.netlify.app/judge ；本地运行后 http://127.0.0.1:5125/judge ；评委手册 [JUDGE.md](JUDGE.md) |
+
+## 一眼看懂
+
+- **解决什么**：发布 AI 生成的图片前，自查画面上有没有显式标识、文件里有没有隐式标识，并登记素材来源。依据是《人工智能生成合成内容标识办法》和 GB 45438-2025。
+- **给谁用**：要发布 AI 生成图片的文化内容团队。
+- **AI 做了什么**：本机模型 PP-OCRv4（RapidOCR + ONNX Runtime）在本机读出图里的文字，找出“AI 生成”类标识并定位到九宫格；可选接入 SAIG qwen4-max，对拿不准的图给视觉第二意见，并写复核说明和来源摘要。SAIG 默认关闭，每次勾选确认后才发送。
+- **最值得看的一处**：评委页的盲测。先封存机器预测和原图哈希，再由隔离的评分逻辑打开答案表：blind-20 机器预测 20/20，位置 10/10。线上能看冻结的成绩和识别框；本地运行后点“开始 5 分钟演示”→“一键加载样本”，可以现场完整跑一遍。
+- **怎么保证可靠**：原图只读、哈希不变；隐式标识写进新副本后，由独立的 ExifTool 进程重新打开逐字段读回（7/7）；待复核和失败都计入分母；没有任何去除或遮挡标识的接口。
+
+## 真实接入 API 声明
+
+> 本项目接入了真实的 SAIG 大模型 API（OpenAI 兼容接口，后端调用 `POST {SAIG_BASE_URL}/chat/completions`；状态检查用不计费的 `GET /models`）。界面上标「SAIG」的第二意见、复核说明和来源摘要，都是本机后端用本地配置的密钥实时调用模型得到的，不是 mock，也不是预录。SAIG 未配置或出错时，相关按钮禁用或显示错误码，不会用规则或模板冒充模型结果。仓库里不含任何密钥，只在 `backend/.env.example` 里给出变量名。
+
+| AI 能力 | 模型 | 调用入口 | 代码位置 | 模型不可用时 |
+|---|---|---|---|---|
+| 显式标识检测：读出图中文字，找“AI 生成”类措辞并定位到九宫格 | **本机模型** PP-OCRv4 det+rec（RapidOCR + ONNX Runtime，CPU 推理，图片不出本机） | 上传或重测后由 worker 自动执行 | [`detect/ocr.py`](backend/app/detect/ocr.py)、[`detect/detector.py`](backend/app/detect/detector.py)、[`worker.py`](backend/app/worker.py) | 该作品记为“失败”并附错误码，可单张重试；盲测中失败计入分母 |
+| 视觉第二意见：对拿不准的图再看一遍，给出有无标识、文字和位置 | SAIG qwen4-max（`SAIG_VISION_MODEL`，留空则同文本模型） | 定位屏“发送到 SAIG 复核”→ `POST /api/v1/second-opinions`；评委页盲测批次 `POST /api/v1/judge/blind/{batchId}/second-opinions` | [`routers/llm.py`](backend/app/routers/llm.py#L132)、[`llm/service.py`](backend/app/llm/service.py#L158)、[`llm/client.py`](backend/app/llm/client.py#L107) | 按钮禁用，显示“未配置”或“上游故障”和错误码；本地结论不变 |
+| 复核说明：解释本地识别结果和复核要点，可追问，最多 6 轮 | SAIG qwen4-max（`SAIG_MODEL`） | 定位屏 → `POST /api/v1/assist/review-note` | [`routers/llm.py`](backend/app/routers/llm.py#L322)、[`llm/service.py`](backend/app/llm/service.py#L234)、[`llm/prompts.py`](backend/app/llm/prompts.py) | 同上 |
+| 来源摘要：把已脱敏的登记字段整理成摘要，可追问 | SAIG qwen4-max（`SAIG_MODEL`） | 档案屏 → `POST /api/v1/assist/source-summary` | [`routers/llm.py`](backend/app/routers/llm.py#L327)、[`llm/service.py`](backend/app/llm/service.py#L234) | 同上 |
+| 联通测试：发送“只回复 SAIG OK” | SAIG qwen4-max（`SAIG_MODEL`） | 评委页“SAIG 联通测试”→ `POST /api/v1/llm/ping` | [`routers/llm.py`](backend/app/routers/llm.py#L62) | 同上 |
+
+**SAIG 默认关闭，每次都要明确授权。** 任务书要求“默认本地处理，外部上传必须经明确授权”（[CLAUDE.md](CLAUDE.md)「必做链路」第 4 条），所以：
+
+- 第二意见要先在本工作区打开开关（默认关闭，`PUT /api/v1/settings/second-opinion`；没开时返回 `FEATURE_DISABLED`），每次发送前还要在弹窗里勾选“上传到外部服务”和“本次调用计费”两项。
+- 复核说明、来源摘要、联通测试也要每次勾选这两项。请求体缺少 `consent` 时后端直接返回 403 `CONSENT_REQUIRED`，不只靠前端把关。
+- 只有“待复核”或本地置信度低于 0.85 的作品能送第二意见（[`eligibility`](backend/app/llm/service.py#L127)），“未检出”不送。发出去的只有重新编码的像素，不含文件名、元数据和登记信息。模型结果单独保存、单独标注来源，从不覆盖本地检测结论。
+
+以下由代码确定性完成，不调用模型：词表判定（[`detect/lexicon.py`](backend/app/detect/lexicon.py)，把 OCR 读出的文字与“AI 生成”“人工智能合成”“AIGC”“AI-generated”等措辞比对）、九宫格定位、盲测封存与评分（[`judge/scoring.py`](backend/app/judge/scoring.py)，含手写位置归一）、授权补标的渲染（[`watermark.py`](backend/app/watermark.py)）、隐式标识 XMP 写入（[`metadata/`](backend/app/metadata)）、ExifTool 隐式标识独立读回与逐字段比对（[`metadata/exiftool.py`](backend/app/metadata/exiftool.py)）、登记表 CSV 导出导入与脱敏（[`csvsafe.py`](backend/app/csvsafe.py)）、模型输出的红线拦截（[`llm/guard.py`](backend/app/llm/guard.py)，规则）。
+
+真实调用证据：[evidence/saig/](evidence/saig/) 下都是经浏览器 → 本机后端 → SAIG 的真实调用记录，已脱敏：联通测试 [ping-browser.json](evidence/saig/ping-browser.json)（回复 “SAIG OK”，qwen4-max，1783 ms）、第二意见 [second-opinion-browser.json](evidence/saig/second-opinion-browser.json)、复核说明 [review-note-browser.json](evidence/saig/review-note-browser.json)，以及 `scripts/test-real.sh` 的 [test-real-saig.json](evidence/saig/test-real-saig.json)、[ping-e2e.json](evidence/saig/ping-e2e.json)、[ping-e2e.png](evidence/saig/ping-e2e.png)。来源摘要和复核说明走同一条调用路径（`run_assist`），仓库里没有来源摘要单独的实测记录。
+
+线上站当前状态：https://saig-25-aigc-check.netlify.app 是**静态快照**，不连接后端，**不调用任何模型**（OCR 和 SAIG 都不调用），页面顶部有横幅说明。快照由本地真实运行导出，导出时没有配置 SAIG，所以线上 SAIG 显示“未配置”、按钮禁用。想看真实的 OCR 检测和 SAIG 调用，请按「快速开始」在本地运行，并在 `backend/.env` 配好 `SAIG_API_KEY`。
 
 ## 赛题对应
 
@@ -23,7 +71,7 @@ SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区
 
 | 验收项（分值） | 对应功能 | 本机结果（2026-12-19，见 [测试报告](evidence/test-report.md)） |
 |---|---|---|
-| 导师现场给 20 张图片，判断正确 ≥18 张（40） | 批量检查 `/`、定位复核 `/works/:id/locate`、评委页盲测封存评分 | blind-20 机器预测 20/20，位置 10/10；导师现场新图不预报 |
+| 导师现场给 20 张图片，判断正确 ≥18 张（40） | 批量检查 `/`、定位复核 `/works/:id/locate`、评委页盲测封存评分 | blind-20（仓库自带，开发前已入库）机器预测 20/20，位置 10/10；独立留出集 55/60；导师现场新图不预报 |
 | 元数据写入后可读回（25） | 读回比对 `/works/:id/readback` | 7 个字段由独立 ExifTool 进程读回，7/7 一致，原图哈希不变 |
 | 登记表可导出（20） | 作品档案 `/archive` 与导出浮层 | 导出 CSV 后再导入，n 行全部按哈希对应（E2E P11–P12） |
 | 说明完整（15） | 帮助中心 `/help`、本 README、`docs/` | — |
@@ -31,13 +79,20 @@ SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区
 
 ## 功能亮点
 
-### #25 AIGC 作品标识和版权自查工具
+### 🔍 #25 AIGC 作品标识和版权自查工具
 
-- 本地 OCR（PP-OCRv4）检测图中的“AI 生成”类显式标识，并给出九宫格位置；主控 20 张未公开盲测图结果：TP 10、TN 10、FP 0、FN 0，位置 10/10。
+- 本地 OCR（PP-OCRv4）检测图中的“AI 生成”类显式标识，并给出九宫格位置；仓库自带的 20 张盲测图（开发前已入库）结果：TP 10、TN 10、FP 0、FN 0，位置 10/10；独立留出集 55/60（FP 0、FN 5）。
 - 按 GB 45438-2025 把隐式标识要素（Label、ContentProducer、ProduceID 等）写入副本的 XMP，原图 SHA-256 不变；用独立解析器读回，各字段一致。
 - 盲测先封存预测、后评分；评委手写的位置自动归一（如“居中”算作“中央”）；失败和待复核都计入分母。
 - SAIG 视觉模型给第二意见：只对待复核的图片，用户逐次确认后才上传；结果只作参考，不覆盖本地结论，并声明“检测和登记都不是法律意见”。
-- 不提供任何去除或遮挡已有标识的能力。后端 unit 255、integration 40、API 133、浏览器 E2E 25 项通过；真实用例 23/23。
+- 不提供任何去除或遮挡已有标识的能力。后端 unit 249、integration 40、API 133、浏览器 E2E 25 项通过；真实用例 23/23。
+  （注：unit 249 是提交材料时的记录。之后检测新增一处弱提示和 6 个单测，当前代码 unit 255、后端合计 428，见「测试」。）
+
+| | |
+|---|---|
+| <img src="evidence/01-batch-check.png" width="420" alt="批量检查"><br>01 批量检查：blind-20 检查完成 20/20 | <img src="evidence/03-authorized-label.png" width="420" alt="授权补标预览"><br>03 授权补标预览：字高 5.8% ≥ 5%、对比度 11.08:1 |
+| <img src="evidence/04-implicit-readback.png" width="420" alt="隐式标识读回比对"><br>04 隐式标识读回：ExifTool 独立读回 7/7 | <img src="evidence/05-archive-export.png" width="420" alt="作品档案与导出"><br>05 作品档案与导出：CSV 已生成 |
+| <img src="evidence/judge-blind-score.png" width="420" alt="评委页盲测封存评分"><br>评委页：先封存、后评分 | <img src="evidence/saig/ping-e2e.png" width="420" alt="SAIG 真实联通测试"><br>SAIG 真实联通测试（浏览器 → 本机后端 → SAIG） |
 
 ## 快速开始
 
@@ -75,7 +130,10 @@ scripts/start.sh
 
 ### 配置
 
-后端变量见 `backend/.env.example`，前端变量见 `frontend/.env.example`。两个文件只有变量名和无敏感意义的示例值。
+后端变量见 `backend/.env.example`，前端变量见 `frontend/.env.example`。两个文件只有变量名和无敏感意义的示例值。要启用 SAIG，在 `backend/.env` 里填 `SAIG_BASE_URL`、`SAIG_API_KEY` 和模型名，然后重启 API。
+
+<details>
+<summary>全部环境变量</summary>
 
 | 变量 | 用途 |
 |---|---|
@@ -94,11 +152,14 @@ scripts/start.sh
 | `SAIG_TIMEOUT_SECONDS`、`SAIG_VISION_TIMEOUT_SECONDS` | 文本、视觉调用超时 |
 | `SAIG_MAX_CONCURRENCY`、`SAIG_RATE_PER_MIN`、`SAIG_QUEUE_WAIT_SECONDS` | 并发上限、本地每分钟调用上限、并发排队等待时间 |
 | `SAIG_MAX_RETRIES`、`SAIG_MAX_REPAIRS`、`SAIG_MAX_IMAGE_SIDE` | 重试次数、结构化输出修复次数、送出图片的最长边 |
+| `SAIG_KEYCHAIN_SERVICE`、`SAIG_KEYCHAIN_ACCOUNT` | 只给 `scripts/start.sh` 用，从 shell 环境读取：macOS 钥匙串条目的服务名和账户名。两个都设置时才会去钥匙串取密钥，否则跳过 |
 | `VITE_PORT`、`VITE_API_PROXY_TARGET`、`VITE_API_BASE` | 前端端口、开发代理的后端地址、可选的 API 绝对地址 |
+
+</details>
 
 密钥只放本地 `backend/.env`。`.gitignore` 忽略所有 `.env*`（`.env.example` 除外），所以它不进 Git。密钥不进前端、日志、截图或提交；前端只调本后端，由后端调 SAIG。
 
-如果 `backend/.env` 和环境变量里都没有 `SAIG_API_KEY`，`start.sh` 会静默尝试读取 macOS 钥匙串里的一项（见 `scripts/start.sh`）。读不到就当作未配置，不创建钥匙串项，也不回显。SAIG 未配置时工具照常本地运行。
+如果 `backend/.env` 和环境变量里都没有 `SAIG_API_KEY`，并且同时设置了 `SAIG_KEYCHAIN_SERVICE` 和 `SAIG_KEYCHAIN_ACCOUNT`，`start.sh` 会静默读取 macOS 钥匙串里对应的一项（见 `scripts/start.sh`）。这两个变量有一个没设置，就跳过钥匙串。读不到就当作未配置，不创建钥匙串项，也不回显。SAIG 未配置时工具照常本地运行。
 
 ### 停止与重置
 
@@ -141,6 +202,8 @@ scripts/test-all.sh
 | `scripts/test-real.sh` | 隔离测试栈 + 真实 OCR 和 ExifTool，跑评委页全部可自动化用例（`cases.json` 23 题）和盲测封存评分（只用本地检测）。若 `backend/.env` 配了 SAIG，再经本后端真实调用 SAIG（每次 4 次计费调用）；`SAIG_REAL=0 scripts/test-real.sh` 跳过付费部分 | 23/23；盲测 20/20 |
 | `scripts/eval-detector.sh` | 独立留出集评测：用不同字体、种子和措辞合成 60 张图（`backend/tools/synth.py holdout`），只跑一次检测并输出混淆表；待复核和失败都计入分母 | 55/60（FP 0、FN 5） |
 | `cd frontend && npx playwright test -c playwright.evidence.config.ts` | 重新生成 `evidence/` 里的真实应用截图 | — |
+
+关于盲测包：`docs/fixtures/blind-20.zip` 和答案表随交接材料入库，早于全部检测代码。开发初期只目视过其中两张以确认 OCR 能运行；阈值、词表和多轮策略在开发合成集上确定，之后没有按盲测结果调参；文件名、哈希、答案表不进检测代码（`tests/test_isolation.py` 检查）。所以另做了只跑一次的独立留出集作为补充。
 
 显式标识检测的完整数据（盲测、开发合成集、留出集）和隐式标识、登记表、SAIG 联调的细节见 [evidence/test-report.md](evidence/test-report.md)。自动化和人工验收的分界见 [docs/acceptance-matrix.md](docs/acceptance-matrix.md)。与经授权的真实平台导出图交叉验证的方法见 [docs/standards.md](docs/standards.md) §5。
 
@@ -198,6 +261,8 @@ netlify.toml      线上静态版的 SPA 回退与安全响应头
 
 ## SAIG 大模型与外部服务
 
+哪些能力调用模型、代码在哪，见上面的[真实接入 API 声明](#真实接入-api-声明)。这里补充配置、限流和出错时的细节。
+
 **本地能力（不出本机）**：显式标识 OCR 用 rapidocr-onnxruntime 自带的 PP-OCRv4 中文检测和识别模型，CPU 推理；元数据读回用 ExifTool。补标、隐式标识写入与读回、登记导出都在本机完成。
 
 **唯一的外部能力是可选的 SAIG 大模型**（OpenAI 兼容网关），计费，默认不调用。任务书原则不变：默认本地处理，外部上传必须经明确授权。SAIG 只做两件辅助的事，结果单独记录来源，从不覆盖本地 OCR 结论：
@@ -245,7 +310,7 @@ netlify.toml      线上静态版的 SPA 回退与安全响应头
 - `review-note-browser.json`：复核说明正常生成。规则拦截曾误删一句描述图像质量的话；规则已收窄，并把这句真实输出加为回归用例。
 - `test-real-saig.json`、`ping-e2e.json`、`ping-e2e.png`：`scripts/test-real.sh` 的付费部分，次数见测试报告。
 
-**代码位置**：后端 `backend/app/llm/`（`config.py` 配置、`client.py` 网关客户端、`structured.py` 结构校验与修复、`prompts.py` 提示词、`guard.py` 输出拦截、`service.py` 业务）和 `backend/app/routers/llm.py`，数据表在 `backend/migrations/0002_saig.sql`；前端 `frontend/src/components/Saig.tsx`。
+**代码位置**：后端 `backend/app/llm/`（`config.py` 配置、`client.py` 网关客户端、`structured.py` 结构校验与修复、`prompts.py` 提示词、`guard.py` 输出拦截、`service.py` 业务）和 `backend/app/routers/llm.py`，数据表在 `backend/migrations/0002_saig.sql`；前端 `frontend/src/components/Saig.tsx`（确认弹窗、第二意见面板、说明面板、评委页联通测试）。
 
 **其他外部服务**：
 
@@ -258,6 +323,7 @@ netlify.toml      线上静态版的 SPA 回退与安全响应头
 
 - **开关**：`VITE_STATIC_DEMO=1`，只在构建静态版时设置。开了以后 `frontend/src/api.ts` 不发任何 API 请求，GET 改读 `/demo/manifest.json` 里的预置快照。上传、写入、复核、补标保存、元数据写入、导出、重测、SAIG 第二意见一律提示“演示版不可用，请本地运行”，不会假装成功。文件选择框不弹出，拖入的文件也被忽略，图片不会离开浏览器。快照导出时没有配置 SAIG，所以线上 SAIG 显示“未配置”，相关按钮禁用。本地默认构建和 `scripts/test-all.sh` 不受影响。
 - **快照来源**：`cd frontend && node static-demo/export.mjs`。脚本起一套隔离的本地栈（临时数据目录、真实 OCR 和 ExifTool、不配置 SAIG），用系统 Chrome 走完评委流程：加载 blind-20、封存、隔离评分、授权补标、隐式标识写入与独立读回、来源登记、批量重测。期间页面发出的成功 GET 都被记录下来，会话令牌不记录。示例图来自仓库自带的测试卡 `docs/fixtures`。
+- **快照时间**：线上快照在 2026-12-19 下午导出并部署（线上实测记录 [verify-live.json](evidence/deploy/verify-live.json)），早于之后检测词表新增“A 后接生成/合成”弱提示的那次提交（见测试报告末节）。blind-20 的成绩在这次改动前后相同，都是 20/20。
 - **构建与检查**：
   - `bash frontend/static-demo/build.sh`：构建到 `frontend/dist-demo`，附 `_redirects` 和 `_headers`，CSP 设为 `connect-src 'self'`。
   - `bash frontend/static-demo/scan.sh`：用各 `.env` 的实际值，以及 127.0.0.1、localhost、模型服务域名、常见密钥格式，逐一匹配全部产物，只输出命中数，必须为 0。
@@ -279,7 +345,7 @@ netlify.toml      线上静态版的 SPA 回退与安全响应头
 - **红线**：不提供、也没有任何接口去除、遮挡、冲掉、覆盖已有显式或隐式标识。OpenAPI 中不存在此类路径，E2E P01 会检查。补标页遇到已有标识显示“已有标识冲突”并禁用另存；源文件已有隐式标识时停止写入（409 `EXISTING_METADATA_LABEL`），不覆盖、不追加第二份。
 - **原图永不修改**：原文件只读保存，补标和写入只生成新副本；原地改图接口 `PUT /api/v1/works/{id}/file` 返回 403 `IN_PLACE_FORBIDDEN`。补标和写入都要先确认权利与授权，否则返回 403 `RIGHTS_NOT_CONFIRMED`。
 - **不虚构身份**：本工具不是生成合成服务提供者，没有接入编码登记系统。测试和演示用的提供者编码都是明显的测试值（`TEST-UNREGISTERED-*`），合规状态恒为“未核验”，不输出“已合规”。
-- **密钥**：只在本地 `backend/.env`（Git 忽略），`.env.example` 里只有变量名；不进前端、日志、截图、报告或提交。管理令牌只以 SHA-256 存库。线上静态版不含任何密钥，构建产物经 `scan.sh` 扫描。
+- **密钥**：只在本地 `backend/.env`（Git 忽略），`.env.example` 里只有变量名；不进前端、日志、截图、报告或提交。管理令牌只以 SHA-256 存库。线上静态版不含任何密钥，构建产物经 `scan.sh` 扫描。`start.sh` 的钥匙串回退只在设置了 `SAIG_KEYCHAIN_SERVICE` 和 `SAIG_KEYCHAIN_ACCOUNT` 时才启用，脚本里不写任何账户名。
 - **个人信息**：登记表里联系方式只存脱敏后的值；导出 CSV 不含手机号，带 UTF-8 BOM，以 `=`、`+`、`-`、`@` 等开头的单元格加前缀 `'` 防公式注入。送 SAIG 的图片只含重新编码的像素，登记字段先脱敏。
 - **上传防护**：按文件魔数只接受 PNG、JPEG、WebP；单张 ≤ 25 MB、≤ 4000 万像素，解压炸弹按错误处理；所有解码只允许 Pillow 的 PNG、JPEG、WebP 三个解码器（`backend/app/imaging.py` 的 `open_image`）。
 - **只在本机**：API 和开发服务器只绑定 `127.0.0.1`。完整版不部署，线上只有静态演示版。
@@ -310,6 +376,9 @@ Python 虚拟环境共约 250 MB。精确版本见 `backend/requirements.lock` �
 
 **结论：没有可用的兼容补丁或小版本升级，本次未升级任何依赖**。前端 vite 5.4.21、react-router / react-router-dom 6.30.6 已是各自主版本线的最新版，修复只在 vite ≥ 6.4.6 和 react-router ≥ 7.18.3。后端运行时依赖都已是 Python 3.9.6 能装的最新版，所有修复都要求 Python ≥ 3.10 并伴随主版本升级；升级 Python 属于系统级安装，需要另行授权。本次只做了兼容加固，即上面说的解码器白名单；单元测试 `test_only_png_jpeg_webp_decoders_are_reachable` 同时检查“其他格式被拒”和“应用代码里没有别处直接调用 `Image.open`”。
 
+<details>
+<summary>逐项公告与适用性分析</summary>
+
 | 包 | 版本 | 级别 | 公告要点 | 为什么不影响本地演示 / 为什么暂不升级 |
 |---|---|---|---|---|
 | vite | 5.4.21 | 严重 | 开发服务器暴露到网络时远程代码执行（GHSA-p4f5）、`.map` 路径穿越、`server.fs.allow` 绕过；自定义中间件模式跨源执行脚本；launch-editor（仅 WSL）；另有两项只影响 Windows | 前三项都要求用 `--host` 或 `server.host` 把开发服务器暴露到网络；本项目 `vite.config.ts` 和 `scripts/start.sh` 只绑定 `127.0.0.1`，appType 为默认 spa，运行在 macOS。修复需 vite 6.4.6+（主版本） |
@@ -323,19 +392,23 @@ Python 虚拟环境共约 250 MB。精确版本见 `backend/requirements.lock` �
 | pytest | 8.4.2 | 1 条 | `/tmp/pytest-of-{user}` 本机拒绝服务 | 只在测试中使用，单用户本机 |
 | pip / setuptools | 26.0.1 / 58.0.4 | 4 / 5 条 | 安装期工具（下载、解包、索引页面） | 不是运行时依赖，只从 PyPI 安装 lock 中钉死的版本。setuptools 修复需 65–84（主版本） |
 
+</details>
+
 根本修复路径：把后端改到 Python 3.11 或 3.12（系统级安装，需授权），再升级 Pillow 13、FastAPI/starlette 1.x 等；前端另行升级 vite 6.4.6+ 和 react-router 7.18.3+。每一步都要跑完整回归。
 
 ## 已知限制
 
 - 小字号、半透明、低对比或贴在高频纹理上的标识可能漏检，显示为“未检出”，可人工复核纠正。独立留出集 60 张漏检 5 张，文字框高约为最短边的 3.9%–6.1%（其中 4 张低于 GB 45438-2025 5.2 的 5% 下限）；两套合成集都没有误报。
+- blind-20 盲测包和答案表在开发前就随交接材料入库，不是开发期间完全未见的数据；它的 20/20 应和只跑一次的独立留出集（55/60）一起看。导师现场新图才是真正的盲测。
 - 只支持 PNG、JPEG 写入隐式标识；WebP 只检测不写入（`UNSUPPORTED_FORMAT`）。JPEG 的 XMP 包 ≤ 65 533 字节，需要扩展 XMP 时停止写入并说明。GIF、TIFF、HEIC 和音视频、文本不支持上传。
 - 服务提供者编码真伪无法核验：没有公开登记查询接口，也没有真实提供者凭据，合规状态恒为“未核验”。
 - 没有用经授权的真实平台导出图交叉验证（阻塞，需授权样本）；补测方法见 [docs/standards.md](docs/standards.md) §5。
 - 数字水印、音视频、文本、虚拟场景标识超出本题范围，未实现。
 - 单机 SQLite 任务队列；多机部署要换数据库。
 - SAIG 是外部计费服务：网关故障、限流或模型变更时，第二意见与说明不可用（如实显示错误码）。模型意见可能出错（实测把易混淆的“A1生成”读成“AI生成”），只作复核参考。
+- 第二意见只对“待复核”或低置信度作品开放，“未检出”不能送审。blind-20 本地 10 张高置信已检出、10 张未检出、待复核 0 张，所以演示集里没有能送第二意见的图；真实调用示例用的是一张易混淆的自制图（见 [second-opinion-browser.json](evidence/saig/second-opinion-browser.json)）。
 - 已知依赖安全公告暂无兼容修复，见「依赖安全审计」。
-- 线上静态版只能看预置数据，不能上传或写入。
+- 线上静态版只能看预置数据，不能上传或写入，也不调用模型。
 - 导师现场新图的正确率不预报；与设计稿的逐屏视觉比对是人工项，见 [docs/acceptance-matrix.md](docs/acceptance-matrix.md)。
 
 ## 附录
