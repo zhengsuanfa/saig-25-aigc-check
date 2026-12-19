@@ -337,7 +337,7 @@ try {
   await st.chapter('5 · 完整演示 · 隐式标识写入与独立读回');
   st.score(...SCORE.meta);
   const R = await st.frameOf('b');
-  await R.getByTestId('producer').waitFor({ timeout: 20000 });
+  await R.getByTestId('producer').waitFor({ timeout: 90000 }); // 另存副本后服务端还要对新副本做一次 OCR 确认，机器忙时较慢
   must(/\/readback\?source=art_/.test(R.url()), '补标副本已另存（readback?source=art_…），原图未改');
   const s7 = st.say(N.r3a);
   await st.type(R.getByTestId('producer'), 'TEST-UNREGISTERED-VIDEO', { delay: 35 });
@@ -345,10 +345,10 @@ try {
   await st.type(R.getByTestId('meta-basis'), '题方授权测试图', { delay: 40 });
   await st.type(R.getByTestId('meta-operator'), '演示评委', { delay: 60 });
   await s7;
-  const wresp = st.page.waitForResponse((r) => r.url().includes('/api/v1/metadata/write-copy') && r.request().method() === 'POST', { timeout: 60000 });
+  const wresp = st.page.waitForResponse((r) => r.url().includes('/api/v1/metadata/write-copy') && r.request().method() === 'POST', { timeout: 120000 });
   await st.click(R.getByTestId('write-copy'));
   const wr = await (await wresp).json();
-  await R.getByTestId('match-summary').waitFor({ timeout: 30000 });
+  await R.getByTestId('match-summary').waitFor({ timeout: 90000 });
   const rb = wr.readback;
   must(rb && rb.status === 'match', `服务端读回状态 ${rb && rb.status}（ExifTool 独立进程）`);
   must(Array.isArray(rb.rows) && rb.rows.length === 7 && rb.rows.every((x) => x.status === 'match'), `7 个字段逐项一致（${rb.rows && rb.rows.length} 行）`);
@@ -380,7 +380,7 @@ try {
   const s10 = st.say(N.r4b);
   await st.click(A.getByTestId('open-export'));
   const dlg = A.getByTestId('export-dialog');
-  await dlg.filter({ hasText: '已生成' }).waitFor({ timeout: 30000 });
+  await dlg.filter({ hasText: '已生成' }).waitFor({ timeout: 90000 });
   const dlP = st.page.waitForEvent('download', { timeout: 30000 });
   await st.click(dlg.getByTestId('download-csv'));
   const csvPath = path.join(WORK, 'export.csv');
