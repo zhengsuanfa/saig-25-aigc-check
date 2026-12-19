@@ -1,11 +1,11 @@
 {
- "when": "2026-12-19T11:24:11+0800",
+ "when": "2026-12-19T12:46:31+0800",
  "api": "http://127.0.0.1:9125/api/v1",
  "probe": {
   "ok": true,
-  "checkedAt": "2026-12-19T03:23:36.335Z",
+  "checkedAt": "2026-12-19T04:45:48.316Z",
   "method": "GET /models（不计费的连通与凭据检查）",
-  "upstreamRequestId": "6a652c35-e1d9-44ac-a94f-ef71d154cbcf",
+  "upstreamRequestId": "7167ae7c-664f-4a4a-94d0-ad1b63d5dcb7",
   "textModelListed": true,
   "visionModelListed": true
  },
@@ -13,21 +13,21 @@
   {
    "step": "ping",
    "http": 200,
-   "requestId": "bdaff320748941c3",
+   "requestId": "2fae80c0679e4219",
    "sent": "只回复 SAIG OK",
    "reply": "SAIG OK",
    "ok": true,
    "model": "qwen4-max",
-   "latencyMs": 2240,
+   "latencyMs": 2099,
    "attempts": 1,
-   "upstreamRequestId": "bdaff320748941c3, b8759e86-f1df-9ef3-96e6-e4b8b097ae41",
+   "upstreamRequestId": "2fae80c0679e4219, a1bfa46e-e538-9dca-8d2a-ab7b5c0f3084",
    "code": null,
    "message": null
   },
   {
    "step": "second_opinion",
    "http": 201,
-   "requestId": "e874bc047c814d0b",
+   "requestId": "94b220b90d4f4902",
    "status": "ok",
    "prediction": "visible",
    "labels": [
@@ -41,8 +41,8 @@
    "meta": {
     "model": "qwen4-max",
     "repairs": 0,
-    "latencyMs": 3168,
-    "upstreamRequestId": "e874bc047c814d0b, 094e9201-ace5-96ab-9254-f40f12b38996",
+    "latencyMs": 3346,
+    "upstreamRequestId": "94b220b90d4f4902, 94fb2bac-a911-9214-96ea-8b30687613a5",
     "calls": 1,
     "guardDropped": [],
     "source": "SAIG qwen4-max（外部大模型，第二意见）"
@@ -54,25 +54,20 @@
   {
    "step": "review_note",
    "http": 200,
-   "requestId": "0ff0326f615941b0",
-   "summary": "作品 J-01 的本地 OCR（rapidocr-onnxruntime 1.4.4 / PP-OCRv4 det+rec，中文模型）在画面右下识别到一处文字片段「A1生成」，置信度 0.5493，匹配强度为 weak。由于该措辞与常见 AI 标识写法相近、存在 A1/AI 之类的字符混淆或错字可能，工具未直接判定，而是给出 review（待人工复核）状态。当前人工复核记录为空，尚无复核结论。",
+   "requestId": "6d09ae1f392547ca",
+   "summary": "作品 J-01 的本地 OCR（rapidocr-onnxruntime 1.4.4 / PP-OCRv4 det+rec 中文模型）在图片右下区域识别到一处文字「A1生成」，置信度 0.5493，匹配强度为 weak。由于该措辞与显式 AI 标识用语相近、存在 A1/AI 之类易混淆或错字的可能，工具未直接确认，而是给出 review（待人工复核）状态。复核重点是右下该处文字的真实字形与完整表述：确认究竟是「A1」还是「AI」、是否属于完整的显式 AI 生成标识，还是无关文案或误识别。当前人工复核记录为空，尚无复核结论。",
    "points": [
-    "识别内容：仅一条片段「A1生成」，位置右下，置信度 0.5493，匹配强度 weak。",
-    "判为 review 的原因：命中相近/易混淆措辞（A1 与 AI、错字等），工具不做自动确认。",
-    "复核重点一：放大右下角原图，逐字辨认第二个字符是字母 I、数字 1 还是其他形近字符。",
-    "复核重点二：查看该片段前后是否还有被漏识或截断的文字，构成完整标识语句。",
-    "复核重点三：留意字体、字号、颜色与背景对比，低对比或艺术字易导致误识。",
-    "复核后请补填人工复核记录，当前该字段为 null。"
+    "识别内容仅一条：右下「A1生成」，置信度 0.5493，匹配强度 weak，属低置信度的弱匹配。",
+    "判为 review 的直接原因是措辞相近或易混淆（如 A1 与 AI、错字），而非已确认存在或不存在显式标识。",
+    "复核时放大右下区域逐字辨认首字符是数字「1」还是字母「I」，注意字体、字号、描边与压缩造成的形近误读。",
+    "核对该处文字的完整上下文，判断「生成」前后是否还有被漏检的限定词或说明性文字。",
+    "确认右下之外是否存在其他未被识别到的标识区域，避免仅凭单条弱匹配片段下判断。",
+    "复核后在人工复核字段中记录实际字形、判断依据与结论，便于留痕。"
    ],
-   "guardDropped": [
-    {
-     "reason": "label_defeat",
-     "excerpt": "复核时建议重点查看右下角该处文字的实际字形与完整上下文，确认是「AI」还是「A1」或其他字样，以及是否存在被截断、遮挡的其余标识内容。"
-    }
-   ],
+   "guardDropped": [],
    "repairs": 0,
-   "latencyMs": 8594,
-   "upstreamRequestId": "0ff0326f615941b0, 1f24f29f-6e73-9b56-9e62-56858dac546d",
+   "latencyMs": 10340,
+   "upstreamRequestId": "6d09ae1f392547ca, bc216f14-1de3-9cd3-8f8b-e96deda9ab8e",
    "disclaimer": "本说明由外部大模型生成，仅供人工复核参考；登记和检测不是法律意见，也不是版权确权。",
    "code": null
   }
@@ -86,9 +81,9 @@
   "model": "qwen4-max",
   "status": "ok",
   "errorCode": null,
-  "latencyMs": 8594,
-  "upstreamRequestId": "0ff0326f615941b0, 1f24f29f-6e73-9b56-9e62-56858dac546d",
-  "createdAt": "2026-12-19T03:24:27.758Z"
+  "latencyMs": 10340,
+  "upstreamRequestId": "6d09ae1f392547ca, bc216f14-1de3-9cd3-8f8b-e96deda9ab8e",
+  "createdAt": "2026-12-19T04:46:51.468Z"
  },
  "paidCalls": 3,
  "unbilledCalls": 1

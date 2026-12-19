@@ -16,7 +16,7 @@ from ..auth import Principal, owned, require_member
 from ..common import artifact_out, audit, digest, idempotent
 from ..db import one, rows, tx
 from ..errors import ApiError
-from ..imaging import EXT
+from ..imaging import EXT, open_image
 from ..metadata import aigc, exiftool
 from ..metadata import service as meta
 from ..util import new_id, now_iso, sha256_bytes, sha256_file
@@ -116,7 +116,7 @@ def run_verify(conn, request: Request | None, p: Principal, a: dict, w: dict) ->
         diff = exiftool.preserved_diff(src_tags, tags)
         src_bytes, copy_bytes = src_path.read_bytes(), path.read_bytes()
         same_stream = meta.pixel_stream(src_bytes, w["format"]) == meta.pixel_stream(copy_bytes, w["format"])
-        with Image.open(io.BytesIO(src_bytes)) as s1, Image.open(io.BytesIO(copy_bytes)) as s2:
+        with open_image(src_bytes) as s1, open_image(copy_bytes) as s2:
             same_pixels = s1.size == s2.size and s1.tobytes() == s2.tobytes()
         orig_now = sha256_file(orig_path)
         preserved = {

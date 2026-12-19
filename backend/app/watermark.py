@@ -15,6 +15,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from .imaging import open_image
+
 from .errors import ApiError
 from .metadata import containers
 
@@ -61,7 +63,7 @@ def contrast_ratio(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
 
 
 def render(data: bytes, fmt: str, p: LabelParams) -> tuple[bytes, dict]:
-    src = Image.open(io.BytesIO(data))
+    src = open_image(data)
     info = dict(src.info)
     exif = src.getexif()
     orientation = exif.get(0x0112, 1)

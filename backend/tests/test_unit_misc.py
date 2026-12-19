@@ -8,7 +8,7 @@ from app import storage
 from app.auth import RateLimiter, hash_token
 from app.common import effective_status, redact
 from app.errors import ERROR_CODES, ApiError
-from app.imaging import sniff_format, validate_image
+from app.imaging import PIL_FORMATS, open_image, sniff_format, validate_image
 from app.judge import scoring
 from app.watermark import FORBIDDEN_WORDS, contrast_ratio
 
@@ -50,6 +50,29 @@ def test_validate_image_size_and_pixel_limits(settings, monkeypatch):
     with pytest.raises(ApiError) as ei:
         validate_image(data)
     assert ei.value.code == "IMAGE_TOO_LARGE"
+
+
+def test_only_png_jpeg_webp_decoders_are_reachable():
+    """Pillow advisories in other format plugins (PSD, TIFF, PDF, GIF, BMP, JPEG 2000 …) cannot be reached:
+    every decode of uploaded or stored bytes goes through the allowlist, independent of magic-byte sniffing."""
+    import io
+    from PIL import Image, UnidentifiedImageError
+    assert PIL_FORMATS == ("PNG", "JPEG", "WEBP")
+    for data, fmt in ((plain_png(5), "PNG"), (jpeg_bytes(canvas(40, 30, distractor=None)), "JPEG"), (webp_bytes(5), "WEBP")):
+        with open_image(data) as im:
+            assert im.format == fmt
+    for fmt in ("GIF", "BMP", "TIFF", "TGA"):
+        buf = io.BytesIO()
+        Image.new("RGB", (16, 16), (200, 30, 30)).save(buf, fmt)
+        assert Image.open(io.BytesIO(buf.getvalue())).format == fmt  # unrestricted Pillow would decode it
+        with pytest.raises(UnidentifiedImageError):
+            open_image(buf.getvalue())
+    # the app modules decode only through open_image
+    import pathlib, re
+    app = pathlib.Path(__file__).resolve().parents[1] / "app"
+    offenders = [str(f.relative_to(app)) for f in app.rglob("*.py")
+                 if f.name != "imaging.py" and re.search(r"Image\.open\(", f.read_text(encoding="utf-8"))]
+    assert offenders == []
 
 
 def test_validate_image_ok():

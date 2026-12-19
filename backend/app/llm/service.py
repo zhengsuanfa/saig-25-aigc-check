@@ -14,6 +14,7 @@ from typing import Any
 from PIL import Image
 
 from ..db import connect, one
+from ..imaging import open_image
 from ..util import new_id, now_iso, sha256_bytes
 from . import guard, prompts
 from .client import LLM_ERRORS, LlmError, SaigClient
@@ -137,7 +138,7 @@ def eligibility(det: dict | None, effective: str) -> tuple[bool, str]:
 def prepare_image(data: bytes, fmt: str, max_side: int) -> tuple[bytes, str]:
     """Only pixels leave the machine: always re-encoded from decoded pixels, so no XMP/EXIF/ICC/text chunk,
     file name or registration data is sent (the original stays untouched). Downscaled if larger than max_side."""
-    im = Image.open(io.BytesIO(data))
+    im = open_image(data)
     im.load()
     im = im.convert("RGB")
     if max(im.size) > max_side:

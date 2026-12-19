@@ -107,6 +107,33 @@ rm -rf backend/.test-data frontend/test-results frontend/playwright-report
 
 Python 虚拟环境共约 250 MB。OCR、补标、隐式标识写入与读回全部在本机完成；唯一的外部能力是可选的 SAIG 大模型（见下节），默认不调用。
 
+### 依赖安全审计（2026-12-19）
+
+**审计方式**
+- 前端：`cd frontend && npm audit`。
+- 后端：`pip-audit --path backend/.venv/lib/python3.9/site-packages`。pip-audit 2.9.0 装在仓库外的临时虚拟环境里，不是本项目依赖。
+
+**结论：没有可用的兼容补丁或小版本升级，本次未升级任何依赖。**
+- 前端：vite 5.4.21、react-router / react-router-dom 6.30.6 已是各自主版本线的最新版。修复只在 vite ≥ 6.4.6 和 react-router ≥ 7.18.3，都是主版本升级。
+- 后端：运行时依赖都已是 Python 3.9.6 能安装的最新版。所有修复版本都要求 Python ≥ 3.10，并伴随主版本升级。升级 Python 属于系统级安装，需要另行授权。
+
+本次做的兼容加固：所有对上传或存储字节的解码都只允许 Pillow 的 PNG、JPEG、WebP 三个解码器（`app/imaging.py` 的 `open_image`）。即使魔数判断被改动，其他格式插件也不会被调用。单元测试 `test_only_png_jpeg_webp_decoders_are_reachable` 同时检查“其他格式被拒”和“应用代码里没有别处直接调用 `Image.open`”。
+
+| 包 | 版本 | 级别（审计工具） | 公告要点 | 为什么不影响本地演示 / 为什么暂不升级 |
+|---|---|---|---|---|
+| vite | 5.4.21 | 严重 | 开发服务器：暴露到网络时远程代码执行（GHSA-p4f5）、`.map` 路径穿越、`server.fs.allow` 绕过；自定义中间件模式跨源执行脚本；launch-editor（Vite 用户仅 WSL 受影响）；另有两项只影响 Windows | 前三项都要求用 `--host` 或 `server.host` 把开发服务器暴露到网络。本项目 `vite.config.ts` 和 `scripts/start.sh` 都只绑定 `127.0.0.1`，appType 为默认 spa，运行在 macOS。修复需 vite 6.4.6+（主版本） |
+| esbuild（经 vite） | 0.21.5 | 中 | `esbuild serve` 开发服务器 CORS 放开 | Vite 只用 esbuild 转译和打包，不用它的 serve 功能 |
+| react-router / react-router-dom | 6.30.6 | 高 / 中 | `<Link>`、`useNavigate` 反斜杠开放重定向；`redirect()` 制表符绕过；SSR 水合构造器注入；`matchPath` 正则拒绝服务 | 纯客户端 BrowserRouter，没有 SSR，没有数据路由或 `redirect()`。所有跳转目标都是常量或服务端生成的 ID，没有用户提供的路径。正则拒绝服务只影响打开构造链接的那个标签页。修复需 7.18.3+（主版本，API 变化） |
+| Pillow | 11.3.0 | 59 条（多为内存安全、拒绝服务） | 绝大多数在本项目不使用的解码器或接口：PSD、TIFF/libtiff、PDF、EPS、GIF、BMP、TGA、FITS、JPEG 2000、MSP、MIC、SPIDER、XBM、WMF、PCF/BDF 字体、ImageCms、秩滤波、ImageMorph、Arrow、TarIO、Windows 专属 | 上传先按魔数只接受 PNG/JPEG/WebP，再经上述解码器白名单；单张 ≤ 25 MB、≤ 4000 万像素，解压炸弹当错误。仍在 PNG/JPEG/WebP 路径上的是 EXIF 解析拒绝服务（PYSEC-2026-4342、GHSA-wqgw-9xfh-qf2g），以及授权补标另存 JPEG 时带源 ICC 与注释可能触发的写缓冲溢出（GHSA-g7cr-3p24-7wf7）。这些只能由操作者本人在本机导入的文件触发。修复需 Pillow 12.3/13.0，要求 Python ≥ 3.10 |
+| starlette（经 FastAPI 0.128.8） | 0.49.3 | 5 条 | Host 头重建 URL、请求路径校验、表单字段上限、StaticFiles（Windows）SSRF、HTTPEndpoint 方法分发 | API 只绑定 `127.0.0.1`；没有基于 `request.url` 的重定向（日志只记路径）；不使用 StaticFiles 和 HTTPEndpoint。修复需 starlette 1.x（主版本，要求 Python ≥ 3.10 并升级 FastAPI） |
+| python-multipart | 0.0.20 | 6 条 | 非默认 `UPLOAD_DIR` 配合 `UPLOAD_KEEP_FILENAME` 时的路径穿越；解析拒绝服务；urlencoded 分隔符 | 不使用那两个配置，上传有大小上限，只在本机。修复版本要求 Python ≥ 3.10 |
+| anyio | 4.12.1 | 2 条 | `connect_tcp()` 国际化域名 TLS 校验；进程池 stderr 管道 | SAIG 主机名是 ASCII，httpx 同步客户端不走 anyio 的 `connect_tcp`；不使用 anyio 进程池。修复版本要求 Python ≥ 3.10 |
+| python-dotenv（经 uvicorn[standard]） | 1.2.1 | 1 条 | `set_key()` / `unset_key()` | 本项目用自己的读取函数，从不写 .env |
+| pytest | 8.4.2 | 1 条 | `/tmp/pytest-of-{user}` 本机拒绝服务 | 只在测试中使用，单用户本机 |
+| pip / setuptools | 26.0.1 / 58.0.4 | 4 / 5 条 | 安装期工具（下载、解包、索引页面） | 不是运行时依赖，只从 PyPI 安装 lock 中钉死的版本。setuptools 修复需 65–84（主版本） |
+
+**根本修复路径**：把后端改到 Python 3.11 或 3.12（系统级安装，需授权）；再升级 Pillow 13、FastAPI/starlette 1.x 等；前端另行升级 vite 6.4.6+ 和 react-router 7.18.3+。每一步都要跑完整回归。
+
 ## 动效（three.js，装饰层）
 
 只在两处、轻量：

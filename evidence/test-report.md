@@ -21,14 +21,14 @@
 | 层 | 命令 | 通过 | 失败 | 跳过 | 阻塞 | 用时 |
 |---|---|---|---|---|---|---|
 | 素材校验 | `python3 tests/verify.py` | 1（5 屏、23 用例、素材哈希） | 0 | 0 | 0 | < 1 s |
-| 后端 unit | `cd backend && .venv/bin/python -m pytest -m unit` | 248 | 0 | 0 | 0 | 1.4 s |
-| 后端 integration（真实 SQLite + 文件 + worker + 本地 OCR + ExifTool 子进程） | `… -m integration` | 40 | 0 | 0 | 0 | 59.5 s |
-| 后端 API 契约（TestClient） | `… -m api` | 133 | 0 | 0 | 0 | 67.0 s |
+| 后端 unit | `cd backend && .venv/bin/python -m pytest -m unit` | 249 | 0 | 0 | 0 | 2.0 s |
+| 后端 integration（真实 SQLite + 文件 + worker + 本地 OCR + ExifTool 子进程） | `… -m integration` | 40 | 0 | 0 | 0 | 72.7 s |
+| 后端 API 契约（TestClient） | `… -m api` | 133 | 0 | 0 | 0 | 74.2 s |
 | 前端类型检查 + 构建 | `npx tsc --noEmit && npx vite build` | 通过 | 0 | — | — | — |
-| Playwright 端到端（系统 Chrome，真实点击、上传、下载后解析） | `cd frontend && npx playwright test` | 24 | 0 | 0 | 0 | 1.8 min |
+| Playwright 端到端（系统 Chrome，真实点击、上传、下载后解析） | `cd frontend && npx playwright test` | 24 | 0 | 0 | 0 | 2.0 min |
 | API 示例脚本（新隔离栈上实跑） | `scripts/api-examples.sh` | 通过 | 0 | — | — | — |
 
-后端合计 421 个用例（248 + 40 + 133），三层互不重叠；全部未跳过。其中 SAIG 相关 unit 29、api 13 用测试内的假网关（httpx MockTransport），默认测试从不调用付费 API。E2E 24 个 = 原 18 个 + S01–S02（SAIG 未配置的如实显示、确认弹窗未勾选或取消时不发送）+ M01–M04（动效：懒加载、WebGL 路径、减少动态效果与无 WebGL 兜底、隐藏暂停、点击与焦点不受影响、离开释放；M05 在 P05–P07 内）。E2E 每个用例自动记录浏览器 console error、pageerror、失败或 5xx 的 API 请求，出现非预期项即判失败；故意触发的 4xx（如未授权写入）在各用例内逐条声明。
+后端合计 422 个用例（249 + 40 + 133），三层互不重叠；全部未跳过。其中 SAIG 相关 unit 29、api 13 用测试内的假网关（httpx MockTransport），默认测试从不调用付费 API。E2E 24 个 = 原 18 个 + S01–S02（SAIG 未配置的如实显示、确认弹窗未勾选或取消时不发送）+ M01–M04（动效：懒加载、WebGL 路径、减少动态效果与无 WebGL 兜底、隐藏暂停、点击与焦点不受影响、离开释放；M05 在 P05–P07 内）。E2E 每个用例自动记录浏览器 console error、pageerror、失败或 5xx 的 API 请求，出现非预期项即判失败；故意触发的 4xx（如未授权写入）在各用例内逐条声明。
 
 自动化与人工的分界：上表全部为自动执行。视觉与设计稿比对、导师现场盲测、真实平台样本交叉验证属于人工或阻塞项，见 [docs/acceptance-matrix.md](../docs/acceptance-matrix.md)。
 
@@ -62,7 +62,7 @@ E2E P11–P12：在页面登记来源、上传凭据 PDF，导出 CSV 并下载�
 
 隔离测试栈（API 9125 + worker，`YINHE_ENV=test`，新数据目录），真实 OCR 模型与真实 ExifTool，新建评委演示空间后：
 
-- cases.json 全部 23 个可自动化用例真实执行：**通过 23、未通过 0、阻塞 0、待人工 0、未测 0**（35.1 s）。25-01..25-20 每题单独上传、异步检测、再与预期比对；25-21 授权补标与红线；25-22 写入、独立读回、二次写入与损坏文件拒绝；25-23 登记导出与再导入。
+- cases.json 全部 23 个可自动化用例真实执行：**通过 23、未通过 0、阻塞 0、待人工 0、未测 0**（43.4 s）。25-01..25-20 每题单独上传、异步检测、再与预期比对；25-21 授权补标与红线；25-22 写入、独立读回、二次写入与损坏文件拒绝；25-23 登记导出与再导入。
 - blind-20 一键加载 → 检测 → 封存（预测与原图哈希）→ 隔离评分：机器预测 **20/20**（TP 10、TN 10、FP 0、FN 0、待复核 0、失败 0，位置 10/10）；人工纠正后 20/20（本次无人工纠正）。
 - 盲测封存只用本地检测（未请求 SAIG），接入 SAIG 后成绩不回退。
 - 退出码 0。命令：`scripts/test-real.sh`，输出存 `.run/test-real.txt`。
@@ -78,14 +78,14 @@ E2E P11–P12：在页面登记来源、上传凭据 PDF，导出 CSV 并下载�
 | 项 | 路径 | 结果 | 计费调用 |
 |---|---|---|---|
 | 不计费检查 | 后端 `GET /models` | 真实可用，qwen4-max 在列表中 | 0 |
-| 联通测试 | `tools/saig_real.py` → `POST /api/v1/llm/ping` | 回复 “SAIG OK”，2240 ms，1 次尝试 | 1 |
-| 视觉第二意见 | `POST /api/v1/second-opinions`（自制图，右下“A1生成”，本地判为待复核，置信度 0.5493） | ok：SAIG 读作“AI生成”·右下·0.97；本地状态仍为待复核 | 1 |
+| 联通测试 | `tools/saig_real.py` → `POST /api/v1/llm/ping` | 回复 “SAIG OK”，2099 ms，1 次尝试 | 1 |
+| 视觉第二意见 | `POST /api/v1/second-opinions`（自制图，右下“A1生成”，本地判为待复核，置信度 0.5493） | ok：SAIG 读作“AI生成”·右下·0.97，3346 ms；本地状态仍为待复核 | 1 |
 | 复核说明 | `POST /api/v1/assist/review-note` | ok：结构化输出一次通过，附免责声明 | 1 |
 | 浏览器真实链路 | Playwright 系统 Chrome：评委页 → 勾选两项确认 → `/api/v1/llm/ping` → SAIG | 回复 “SAIG OK”，页面状态“真实可用”，控制台零错误，页面不含密钥 | 1 |
 
 `scripts/test-real.sh` 每次运行计 4 次计费调用和 1 次不计费调用，证据在 [saig/test-real-saig.json](saig/test-real-saig.json)、[saig/ping-e2e.json](saig/ping-e2e.json)、[saig/ping-e2e.png](saig/ping-e2e.png)。
 
-另外在 dev 栈的浏览器里手动实测了 3 次（[ping-browser.json](saig/ping-browser.json)、[second-opinion-browser.json](saig/second-opinion-browser.json)、[review-note-browser.json](saig/review-note-browser.json)），开发时还为确认哪些模型能读图做了 6 次计费探测。本日累计计费调用 17 次：6 + 3 + 两次 test-real 各 4。
+另外在 dev 栈的浏览器里手动实测了 3 次（[ping-browser.json](saig/ping-browser.json)、[second-opinion-browser.json](saig/second-opinion-browser.json)、[review-note-browser.json](saig/review-note-browser.json)），开发时还为确认哪些模型能读图做了 6 次计费探测。本日累计计费调用 21 次：6 + 3 + 三次 test-real 各 4。
 
 实测发现并已处理的问题：输出拦截规则把一句只描述图像质量的话（含“遮挡或水印叠加”）当成去除标识的建议删掉了。规则已收窄为“以标识为宾语的去除/遮挡动作”，这句真实输出加为回归用例；去除、遮挡、淡化标识的建议仍会被删除。
 
@@ -114,4 +114,8 @@ E2E P11–P12：在页面登记来源、上传凭据 PDF，导出 CSV 并下载�
 - 服务提供者编码无法核验；未用经授权的真实平台导出图交叉验证（阻塞，需授权样本）。
 - 单机 SQLite 任务队列；多机部署需换数据库（本题不部署）。
 - SAIG 是外部计费服务：网关故障、限流或模型变更时，第二意见与说明不可用（如实显示错误码）。本地检测、补标、读回、登记不受影响。模型意见可能出错（实测把易混淆的“A1生成”读成“AI生成”），只作复核参考。
-- `npm audit` 报告前端依赖中 esbuild（经 vite 5）与 react-router 的已知漏洞，2 中、1 高、1 严重，均为接入 three 之前已有，本次未处理。本工具只在本机运行开发服务器，不部署。
+- 依赖审计（`npm audit`、`pip-audit`）：
+  - 前端 4 项：vite 严重、react-router 高、react-router-dom 与 esbuild 中。
+  - 后端：Pillow 11.3.0 共 59 条；starlette、python-multipart、anyio、python-dotenv、pytest、pip、setuptools 另有若干条。
+  - 这些都在接入 three 之前已存在。没有兼容的补丁或小版本可升级：前端修复需要主版本升级，后端修复需要 Python ≥ 3.10。逐项适用性分析见 README“依赖安全审计”。
+  - 本次只做兼容加固：解码器白名单，只允许 PNG、JPEG、WebP。开发服务器和 API 只绑定 127.0.0.1，不部署。

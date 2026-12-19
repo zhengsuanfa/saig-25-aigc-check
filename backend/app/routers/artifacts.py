@@ -19,7 +19,7 @@ from ..db import one, rows, tx
 from ..detect.detector import detect_image
 from ..detect.lexicon import match_text
 from ..errors import ApiError
-from ..imaging import EXT
+from ..imaging import EXT, open_image
 from ..util import new_id, now_iso, sha256_bytes, sha256_file
 from ..watermark import FORBIDDEN_WORDS, POSITIONS, LabelParams, render
 
@@ -79,7 +79,7 @@ def preview(body: AuthorizedCopyIn, request: Request, p: Principal = Depends(req
     params = _params(body)
     data = storage.absolute(w["storage_path"]).read_bytes()
     out, geo = render(data, w["format"], params)
-    im = Image.open(io.BytesIO(out))
+    im = open_image(out)
     im.thumbnail((1400, 1400))
     buf = io.BytesIO()
     im.convert("RGB").save(buf, "PNG")
@@ -109,7 +109,7 @@ def create_copy(body: AuthorizedCopyIn, request: Request, p: Principal = Depends
         if not name.lower().endswith(ext) and not (ext == ".jpg" and name.lower().endswith(".jpeg")):
             name += ext
         # verify the copy independently: OCR must see the label we drew
-        check = detect_image(Image.open(io.BytesIO(out)))
+        check = detect_image(open_image(out))
         art_id = new_id("art")
         path = storage.store_blob(p.workspace_id, "artifacts", art_id + ext, out)
         after = sha256_file(orig_path)

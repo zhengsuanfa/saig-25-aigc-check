@@ -17,6 +17,14 @@ SUPPORTED = {
 }
 EXT = {"png": ".png", "jpeg": ".jpg", "webp": ".webp"}
 
+# The only Pillow decoders ever run on uploaded or stored bytes. Every other format plugin
+# (PSD, TIFF, PDF, EPS, GIF, BMP, JPEG 2000, FITS, …) stays unreachable here even if sniffing changed.
+PIL_FORMATS = ("PNG", "JPEG", "WEBP")
+
+
+def open_image(data: bytes) -> Image.Image:
+    return Image.open(io.BytesIO(data), formats=PIL_FORMATS)
+
 
 def sniff_format(data: bytes) -> str | None:
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -49,12 +57,12 @@ def validate_image(data: bytes, max_bytes: int | None = None) -> ImageInfo:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(data)) as im:
+            with open_image(data) as im:
                 width, height = im.size
                 if width * height > s.max_pixels:
                     raise ApiError("IMAGE_TOO_LARGE", details={"pixels": width * height, "limit": s.max_pixels})
                 im.verify()
-            with Image.open(io.BytesIO(data)) as im2:
+            with open_image(data) as im2:
                 im2.load()
     except ApiError:
         raise
@@ -67,7 +75,7 @@ def validate_image(data: bytes, max_bytes: int | None = None) -> ImageInfo:
 
 def open_rgb(data: bytes) -> Image.Image:
     """Decode for analysis: apply EXIF orientation, flatten alpha on mid-grey."""
-    im = Image.open(io.BytesIO(data))
+    im = open_image(data)
     im = ImageOps.exif_transpose(im)
     if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
         im = im.convert("RGBA")

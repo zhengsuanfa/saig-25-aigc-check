@@ -1,15 +1,15 @@
 {
- "at": "2026-12-19T03:24:33.915Z",
+ "at": "2026-12-19T04:47:00.587Z",
  "paidCalls": 1,
  "response": {
   "sent": "只回复 SAIG OK",
   "reply": "SAIG OK",
   "ok": true,
   "model": "qwen4-max",
-  "latencyMs": 1660,
+  "latencyMs": 2137,
   "attempts": 1,
-  "upstreamRequestId": "946974dc721c4a3b, 55dc6b72-58bf-9d5b-84e8-ec82eed7e7e2",
-  "requestId": "946974dc721c4a3b",
+  "upstreamRequestId": "ad944497d6c24309, 7f17807b-5890-9941-aa4b-a5ddc05ce67e",
+  "requestId": "ad944497d6c24309",
   "path": "浏览器 → 本机后端 /api/v1/llm/ping → SAIG /v1/chat/completions"
  },
  "consoleErrors": []
