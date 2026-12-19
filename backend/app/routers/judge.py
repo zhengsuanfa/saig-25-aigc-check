@@ -208,11 +208,21 @@ def seal(batch_id: str, request: Request, p: Principal = Depends(require_judge))
     pending = one(conn, "SELECT COUNT(*) AS n FROM jobs WHERE batch_id=? AND status IN ('queued','running')", (batch_id,))["n"]
     if pending:
         raise ApiError("JOBS_PENDING", details={"pending": pending})
+    saig_pending = one(conn, "SELECT COUNT(*) AS n FROM second_opinions WHERE batch_id=? AND status IN ('queued','running')", (batch_id,))["n"]
+    if saig_pending:
+        raise ApiError("JOBS_PENDING", "SAIG 第二意见仍在进行", details={"pending": saig_pending, "kind": "second_opinion"})
+    # SAIG opinions requested for this batch by the judge (explicit, before sealing) become a separate,
+    # third prediction set; the local machine/human predictions are built exactly as before.
+    saig_rows = {}
+    for o in rows(conn, "SELECT * FROM second_opinions WHERE batch_id=? ORDER BY created_at", (batch_id,)):
+        saig_rows[o["work_id"]] = o
+    saig_requested = bool(saig_rows)
     items = []
     for bi in rows(conn, "SELECT * FROM batch_items WHERE batch_id=? ORDER BY position", (batch_id,)):
         if bi["work_id"] is None:
             items.append({"uploadName": bi["upload_name"], "sha256": None, "workId": None, "rejected": bi["error_code"],
-                          "machine": {"prediction": "failed", "location": None}, "human": {"prediction": "failed", "location": None}})
+                          "machine": {"prediction": "failed", "location": None}, "human": {"prediction": "failed", "location": None},
+                          **({"saig": {"prediction": "failed", "location": None}} if saig_requested else {})})
             continue
         w = one(conn, "SELECT * FROM works WHERE id=?", (bi["work_id"],))
         data = storage.absolute(w["storage_path"]).read_bytes()
@@ -229,9 +239,20 @@ def seal(batch_id: str, request: Request, p: Principal = Depends(require_judge))
                       "location": (rev["location"] if rev and rev["decision"] == "present" else (det["location"] if det else None)),
                       "reviewId": rev["id"] if rev else None, "reviewer": rev["reviewer"] if rev else None},
         })
+        if saig_requested:
+            o = saig_rows.get(w["id"])
+            if o is None:
+                items[-1]["saig"] = {"prediction": "not_requested", "location": None}
+            elif o["status"] == "ok":
+                r = o["result"]
+                items[-1]["saig"] = {"prediction": r["prediction"], "location": r.get("topLocation"), "opinionId": o["id"], "model": o["model"]}
+            else:
+                items[-1]["saig"] = {"prediction": "failed", "location": None, "opinionId": o["id"], "errorCode": o["error_code"]}
     from ..detect.ocr import engine_version
 
     payload = {"batchId": batch_id, "sealedAt": now_iso(), "engine": engine_version(), "items": items}
+    if saig_requested:
+        payload["saigRequested"] = True
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     sid = new_id("seal")
     with tx(conn):
@@ -276,6 +297,9 @@ async def score_seal(seal_id: str, request: Request, answer: Optional[UploadFile
               "sealSha256": s["payload_sha256"], "sealedAt": payload["sealedAt"], "answerSource": source,
               "rejectedAtImport": [i["uploadName"] for i in payload["items"] if not i.get("sha256")],
               "note": "待复核与失败均计入分母；人工纠正发生在封存前，封存后不可修改；示例分不是老师打分"}
+    if payload.get("saigRequested"):
+        report["saig"] = scoring.score(sealed, answers, "saig")
+        report["saig"]["source"] = "SAIG 外部大模型第二意见（评委显式开启，单独报告，不改变本地预测）"
     sc_id = new_id("score")
     with tx(conn):
         conn.execute("INSERT INTO scores (id, workspace_id, seal_id, answer_source, answer_sha256, report_json, created_at) VALUES (?,?,?,?,?,?,?)",
@@ -392,7 +416,7 @@ def report(request: Request, format: str = "json", p: Principal = Depends(requir
     for c in cases:
         r = one(conn, "SELECT * FROM case_runs WHERE workspace_id=? AND case_id=? ORDER BY created_at DESC LIMIT 1", (p.workspace_id, c["id"]))
         latest[c["id"]] = run_out(r) if r else None
-    scores = [{"id": s["id"], "answerSource": s["answer_source"], "report": {k: (v if k not in ("machine", "human") else {kk: vv for kk, vv in v.items() if kk != "rows"}) for k, v in s["report"].items()}, "createdAt": s["created_at"]}
+    scores = [{"id": s["id"], "answerSource": s["answer_source"], "report": {k: (v if k not in ("machine", "human", "saig") else {kk: vv for kk, vv in v.items() if kk != "rows"}) for k, v in s["report"].items()}, "createdAt": s["created_at"]}
               for s in rows(conn, "SELECT * FROM scores WHERE workspace_id=? ORDER BY created_at DESC", (p.workspace_id,))]
     env = {"env": get_settings().env, "apiVersion": VERSION, "commit": git_commit(), "demoCode": p.demo_code, "generatedAt": now_iso(),
            "mode": "real local execution; OCR=RapidOCR local; reader=ExifTool separate process; no sandbox/stub"}

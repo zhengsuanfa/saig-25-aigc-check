@@ -28,6 +28,10 @@ for _k in ("YINHE_DB_PATH", "YINHE_TEST_FAULTS", "YINHE_MAX_UPLOAD_BYTES", "YINH
            "YINHE_MAX_WORKS_PER_DEMO", "YINHE_SESSION_RATE_PER_MIN", "YINHE_TEMP_TTL_SECONDS", "YINHE_JOB_LEASE_SECONDS",
            "YINHE_FIXTURES_DIR", "YINHE_EXIFTOOL", "YINHE_PERL", "YINHE_ALLOWED_ORIGINS"):
     os.environ.pop(_k, None)
+# the default test run never calls the paid SAIG gateway: no SAIG_* value survives into tests;
+# SAIG behaviour is tested against a fake transport installed per test (tests/test_*_llm.py)
+for _k in [k for k in os.environ if k.startswith("SAIG_")]:
+    os.environ.pop(_k, None)
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 

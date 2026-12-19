@@ -1,0 +1,7 @@
+{
+  "what": "真实链路联通测试：评委页点击“SAIG 联通测试”→ 逐次确认上传与计费 → 浏览器 POST 本机后端 /api/v1/llm/ping → 后端调用 SAIG /v1/chat/completions",
+  "when": "2026-12-19T10:58 CST（dev 栈 127.0.0.1:5125 → 127.0.0.1:8125）",
+  "paidCalls": 1,
+  "browserResponse": {"sent":"只回复 SAIG OK","reply":"SAIG OK","ok":true,"model":"qwen4-max","latencyMs":1783,"attempts":1,"upstreamRequestId":"892fcd70ab9c41fe, 4b1aabc1-a22b-938f-8543-f53b53a2e936","requestId":"892fcd70ab9c41fe","path":"浏览器 → 本机后端 /api/v1/llm/ping → SAIG /v1/chat/completions"},
+  "redaction": "响应本身不含密钥；密钥只在后端进程环境，不进前端、日志或本文件。"
+}

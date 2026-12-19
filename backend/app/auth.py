@@ -109,7 +109,7 @@ def require_admin(p: Principal = Depends(current)) -> Principal:
 
 def owned(conn: sqlite3.Connection, table: str, obj_id: str, p: Principal) -> dict:
     """Fetch a row by id that must belong to the principal's workspace, else 404 (no existence leak)."""
-    assert table in {"works", "batches", "jobs", "detections", "reviews", "artifacts", "metadata_readbacks", "sources", "evidence", "exports", "seals", "scores", "case_runs"}
+    assert table in {"works", "batches", "jobs", "detections", "reviews", "artifacts", "metadata_readbacks", "sources", "evidence", "exports", "seals", "scores", "case_runs", "assist_threads", "second_opinions"}
     row = one(conn, f"SELECT * FROM {table} WHERE id = ?", (obj_id,))
     if row is None or row["workspace_id"] != p.workspace_id:
         raise ApiError("NOT_FOUND", details={"resource": table, "id": obj_id})

@@ -107,7 +107,7 @@ def answer_sha(data: bytes) -> str:
 
 
 def _verdict(pred: str, truth: bool) -> str:
-    if pred == "pending":
+    if pred in ("pending", "not_requested"):  # a SAIG opinion that was never requested counts like an open review
         return "pending"
     if pred == "failed":
         return "failed"
@@ -117,7 +117,8 @@ def _verdict(pred: str, truth: bool) -> str:
 
 
 def score(sealed_items: list[dict], answers: list[dict], which: str) -> dict:
-    """which = 'machine' (sealed detector output) or 'human' (after manual correction, sealed too)."""
+    """which = 'machine' (sealed detector output), 'human' (after manual correction, sealed too) or
+    'saig' (sealed SAIG second opinions, only when the judge requested them; reported separately)."""
     by_sha = {i["sha256"]: i for i in sealed_items}
     counts = {"TP": 0, "TN": 0, "FP": 0, "FN": 0, "pending": 0, "failed": 0}
     loc_ok = loc_n = 0
@@ -128,8 +129,9 @@ def score(sealed_items: list[dict], answers: list[dict], which: str) -> dict:
             pred, loc = "failed", None
             note = "封存中没有该哈希的预测（未导入或导入失败），按失败计入分母"
         else:
-            pred, loc = item[which]["prediction"], item[which].get("location")
-            note = ""
+            entry = item.get(which) or {"prediction": "failed", "location": None}
+            pred, loc = entry["prediction"], entry.get("location")
+            note = "未送 SAIG（未请求），按待复核计入分母" if pred == "not_requested" else ""
         v = _verdict(pred, a["visible"])
         counts[v] += 1
         loc_match = None

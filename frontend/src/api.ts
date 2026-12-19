@@ -205,3 +205,32 @@ export function errText(e: unknown): string {
   if (e instanceof ApiError) return `${e.message}${e.requestId ? `（requestId ${e.requestId}）` : ''}`
   return (e as Error)?.message || String(e)
 }
+
+// ---------------- SAIG (external large model, optional; every paid call needs explicit consent) ----------------
+export interface Consent { externalUpload: boolean; cost: boolean }
+export type LlmState = 'not_configured' | 'available' | 'upstream_error' | 'configured'
+export interface LlmStatus {
+  state: LlmState; label: string; keyConfigured: boolean; host: string | null; textModel: string | null; visionModel: string | null
+  timeoutSeconds?: number; maxConcurrency?: number; ratePerMinute?: number; maxRetries?: number; maxRepairs?: number
+  probe?: { ok: boolean; checkedAt: string; latencyMs?: number; textModelListed?: boolean; visionModelListed?: boolean; errorCode?: string; message?: string } | null
+  lastCall?: { purpose: string; model: string; status: 'ok' | 'error'; errorCode: string | null; latencyMs: number | null; upstreamRequestId: string | null; createdAt: string } | null
+  note?: string
+}
+export interface PingResult { sent: string; reply: string; ok: boolean; model: string; latencyMs: number; attempts: number; upstreamRequestId: string | null; requestId: string; path: string }
+export interface SeenLabel { text: string; location: string; confidence: number }
+export interface SecondOpinion {
+  id: string; workId: string; batchId: string | null; status: 'queued' | 'running' | 'ok' | 'failed'; model: string | null; imageSha256: string
+  sentBytes: number | null; sentSha256: string | null; errorCode: string | null; createdAt: string; finishedAt: string | null; note: string
+  result: null | { hasVisibleLabel: boolean; labels: SeenLabel[]; explanation: string; prediction: 'visible' | 'absent'; topLocation: string | null
+    meta: { model: string; repairs: number; latencyMs: number; upstreamRequestId: string | null; source: string; disclaimer: string; guardDropped: { reason: string; excerpt: string }[] } }
+  error: null | { code: string; message: string; requestId?: string }
+}
+export interface OpinionList {
+  items: SecondOpinion[]; counts: Record<'queued' | 'running' | 'ok' | 'failed', number>; enabled: boolean; configured: boolean; host: string | null
+  eligibility?: { eligible: boolean; reason: string; effectiveStatus: string }
+}
+export interface AssistResult {
+  threadId: string; kind: 'review_note' | 'source_summary'; turn: number; maxTurns: number; question: string | null
+  result: { summary: string; points: string[]; uncertainties: string[] }; guardDropped: { reason: string; excerpt: string }[]
+  model: string; repairs: number; latencyMs: number; upstreamRequestId: string | null; at: string; disclaimer: string; source: string
+}

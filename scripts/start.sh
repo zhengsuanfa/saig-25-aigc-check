@@ -8,6 +8,13 @@ API_PORT="${API_PORT:-8125}"; WEB_PORT="${WEB_PORT:-5125}"
 for p in "$API_PORT" "$WEB_PORT"; do
   if ! port_free "$p"; then echo "port $p is already in use (run scripts/stop.sh, or free it)"; exit 1; fi
 done
+# SAIG key: backend/.env (git-ignored) or the environment. If neither has one, try the macOS keychain item
+# silently; on failure SAIG simply stays "未配置". The value is never echoed.
+if [ -z "${SAIG_API_KEY:-}" ] && ! grep -q '^SAIG_API_KEY=..*' "$BACKEND/.env" 2>/dev/null; then
+  set +x
+  if k="$(security find-generic-password -s SAIG-2026-Claude-Code -a qidu -w 2>/dev/null)" && [ -n "$k" ]; then export SAIG_API_KEY="$k"; fi
+  unset k
+fi
 cd "$BACKEND"
 YINHE_ENV="$ENVN" "$PY" -m app.cli migrate
 YINHE_ENV="$ENVN" nohup "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port "$API_PORT" > "$RUN/api-$ENVN.log" 2>&1 &

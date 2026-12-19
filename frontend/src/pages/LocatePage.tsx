@@ -5,6 +5,7 @@ import { api, errText, type BBox, type Candidate, type Work } from '../api'
 import { AuthedImg, fmtTime, usePoll, useToast } from '../hooks'
 import { FootNote, PageHeader } from '../components/Shell'
 import { ExplicitStatus, ImplicitStatus } from '../components/Status'
+import { AssistPanel, SecondOpinionPanel } from '../components/Saig'
 
 function locationOf(b: BBox) {
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2
@@ -189,6 +190,12 @@ export default function LocatePage() {
             )}
           </aside>
         </div>
+        {det && !['queued', 'processing'].includes(work.explicitStatus) && (
+          <div className="grid-2 saig-grid">
+            <SecondOpinionPanel workId={work.id} workName={work.originalName} />
+            <AssistPanel workId={work.id} kind="review_note" title="复核说明（SAIG 文本模型）" what="本作品的本地识别片段文字、位置、置信度与检测状态（不含图片和文件名）" />
+          </div>
+        )}
         {det?.lines && det.lines.length > 0 && (
           <details style={{ marginTop: 16 }}>
             <summary>全部 OCR 文本行（{det.lines.length}）与检测轮次</summary>

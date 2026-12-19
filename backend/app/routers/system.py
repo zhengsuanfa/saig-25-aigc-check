@@ -55,7 +55,14 @@ def component_status(request: Request, warm_ocr: bool = False) -> dict:
     comps["worker"] = {"state": "ready" if fresh else "not_running", "lastSeen": hb["seen_at"] if hb else None}
     q = one(conn, "SELECT SUM(status='queued') AS queued, SUM(status='running') AS running, SUM(status='failed') AS failed FROM jobs")
     comps["queue"] = {"queued": q["queued"] or 0, "running": q["running"] or 0, "failed": q["failed"] or 0}
-    comps["externalServices"] = {"state": "none_required", "note": "无付费/外部 API；所有推理本地执行。外部上传默认关闭。"}
+    from ..llm import service as llm_service
+
+    # unbilled GET /models, cached 60 s, 5 s timeout; skipped entirely when SAIG is not configured
+    llm = llm_service.status(conn, probe=True)
+    comps["llm"] = llm
+    comps["externalServices"] = {
+        "state": llm["state"], "label": llm["label"],
+        "note": "SAIG 大模型（可选）：显式检测、补标、隐式标识写入与读回全部本地执行；只有用户逐次确认的第二意见与说明文字会调用 SAIG 并计费。"}
     return comps
 
 

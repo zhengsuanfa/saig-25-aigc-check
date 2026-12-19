@@ -1,0 +1,14 @@
+{
+ "what": "真实复核说明 1 例：定位屏“复核说明（SAIG 文本模型）”→ 用 SAIG 生成说明 → 勾选确认 → 浏览器 POST 本机后端 /api/v1/assist/review-note（只发识别片段文字、位置、置信度与状态，不发图片和文件名）",
+ "paidCalls": 1,
+ "model": "qwen4-max",
+ "latencyMs": 9771,
+ "repairs": 0,
+ "upstreamRequestId": "5153ab188aa14369, 5f89d73d-e1be-940e-8856-721f6971f7ee",
+ "summaryExcerpt": "本地 OCR 在图片右下区域识别到一处文字片段「A1生成」，置信度 0.5493 … 复核时建议重点查看右下角该处文字的实际字形，确认是「A1」还是「AI」",
+ "guardFinding": {
+  "dropped": "未提供图片分辨率、清晰度、遮挡或水印叠加等信息，低置信度究竟源于图像质量还是文字本身写法，尚不能区分。",
+  "verdict": "误拦：这句只描述图像质量，不是去除/遮挡标识的建议。已收窄红线规则（动作须以标识为宾语，“遮挡或水印叠加”这类并列描述不拦），并把这句真实输出加为回归用例 test_guard_defeat_targets_the_act_not_descriptions。"
+ },
+ "redaction": "不含密钥；发送的上下文不含图片、文件名和人员信息。"
+}

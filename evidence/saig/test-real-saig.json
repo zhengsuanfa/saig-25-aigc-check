@@ -1,0 +1,90 @@
+{
+ "when": "2026-12-19T11:12:42+0800",
+ "api": "http://127.0.0.1:9125/api/v1",
+ "probe": {
+  "ok": true,
+  "checkedAt": "2026-12-19T03:12:07.500Z",
+  "method": "GET /models（不计费的连通与凭据检查）",
+  "upstreamRequestId": "9ef1e2f8-1fc1-4042-ac63-874020873df0",
+  "textModelListed": true,
+  "visionModelListed": true
+ },
+ "steps": [
+  {
+   "step": "ping",
+   "http": 200,
+   "requestId": "0c0fe86e8c624a54",
+   "sent": "只回复 SAIG OK",
+   "reply": "SAIG OK",
+   "ok": true,
+   "model": "qwen4-max",
+   "latencyMs": 2439,
+   "attempts": 1,
+   "upstreamRequestId": "0c0fe86e8c624a54, 190f80a1-556f-993c-9356-040af9545e16",
+   "code": null,
+   "message": null
+  },
+  {
+   "step": "second_opinion",
+   "http": 201,
+   "requestId": "a73d3225cf7e4c0f",
+   "status": "ok",
+   "prediction": "visible",
+   "labels": [
+    {
+     "text": "AI生成",
+     "location": "右下",
+     "confidence": 0.97
+    }
+   ],
+   "explanation": "右下角深色方框内有清晰的白色文字“AI生成”，明确标示内容由人工智能生成；中央的“城市剪影 2026”仅为标题，不属于生成标识。",
+   "meta": {
+    "model": "qwen4-max",
+    "repairs": 0,
+    "latencyMs": 3657,
+    "upstreamRequestId": "a73d3225cf7e4c0f, e6d2401c-4889-94d7-bda0-e26fb0f26d04",
+    "calls": 1,
+    "guardDropped": [],
+    "source": "SAIG qwen4-max（外部大模型，第二意见）"
+   },
+   "sentBytes": 16296,
+   "code": null,
+   "message": null
+  },
+  {
+   "step": "review_note",
+   "http": 200,
+   "requestId": "34ea5f0bdadd419a",
+   "summary": "作品 J-01 由本地 OCR 引擎（rapidocr-onnxruntime 1.4.4 / PP-OCRv4 det+rec 中文模型）检测，仅在右下位置识别到一处文字片段「A1生成」，置信度 0.5493，匹配强度为 weak。因该措辞与常见 AI 标识写法相近、易混淆（如字母 I 与数字 1、错字等），工具未直接确认，而将状态置为 review（待人工复核）。当前人工复核记录为空，尚无复核结论。复核重点是回到原图右下区域，确认该片段的实际字形与完整内容。",
+   "points": [
+    "识别内容：仅一条片段「A1生成」，位置右下，置信度 0.5493，匹配强度 weak；这也是本次的最高置信度。",
+    "判为 review 的原因：命中「相近或易混淆措辞（A1/AI、错字）」规则，属字形层面的不确定，而非已确认存在或不存在标识。",
+    "复核第一眼：放大原图右下角，逐字辨认第二个字符是字母 I 还是数字 1，确认原文究竟是「AI生成」还是「A1生成」或其他写法。",
+    "同时留意该处文字的完整性与可读性：是否被裁切、遮挡、压缩模糊或与背景对比过低，这些都可能导致 0.5493 的偏低置信度。",
+    "除右下外，数据未给出其他位置的识别片段；建议人工顺带扫视四角与边缘，确认是否存在引擎漏检的标识。",
+    "人工复核字段为 null，复核后需补记实际所见文字、判断依据与结论，便于留痕。"
+   ],
+   "guardDropped": [],
+   "repairs": 0,
+   "latencyMs": 9368,
+   "upstreamRequestId": "34ea5f0bdadd419a, 7a291377-f5c7-9ff7-b911-d02fa39f442c",
+   "disclaimer": "本说明由外部大模型生成，仅供人工复核参考；登记和检测不是法律意见，也不是版权确权。",
+   "code": null
+  }
+ ],
+ "localStatus": {
+  "before": "review",
+  "after": "review"
+ },
+ "serverRecordedCalls": {
+  "purpose": "review_note",
+  "model": "qwen4-max",
+  "status": "ok",
+  "errorCode": null,
+  "latencyMs": 9368,
+  "upstreamRequestId": "34ea5f0bdadd419a, 7a291377-f5c7-9ff7-b911-d02fa39f442c",
+  "createdAt": "2026-12-19T03:13:00.003Z"
+ },
+ "paidCalls": 3,
+ "unbilledCalls": 1
+}

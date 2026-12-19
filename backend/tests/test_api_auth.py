@@ -15,12 +15,13 @@ PUBLIC = {
     ("GET", "/api/v1/health"), ("GET", "/api/v1/ready"), ("GET", "/api/v1/errors"), ("POST", "/api/v1/sessions"),
     ("GET", "/api/v1/sessions/me"), ("GET", "/api/v1/sources/options"), ("GET", "/api/v1/judge/overview"),
     ("GET", "/api/v1/judge/fixtures"), ("GET", "/api/v1/judge/fixtures/{name}"), ("GET", "/api/v1/judge/cases"),
+    ("GET", "/api/v1/llm/status"),   # state only (真实可用/未配置/上游故障), never the key; probe only for members
 }
 JUDGE_ONLY = [
     ("POST", "/judge/demo/load"), ("POST", "/judge/demo/reset"), ("POST", "/judge/blind/import"),
     ("POST", "/judge/blind/bat_x/seal"), ("GET", "/judge/seals"), ("POST", "/judge/seals/seal_x/score"),
     ("GET", "/judge/scores"), ("POST", "/judge/cases/25-01/run"), ("POST", "/judge/cases/run-all"),
-    ("GET", "/judge/runs"), ("GET", "/judge/report"),
+    ("GET", "/judge/runs"), ("GET", "/judge/report"), ("POST", "/judge/blind/bat_x/second-opinions"),
 ]
 ADMIN = [("POST", "/admin/purge-temp"), ("GET", "/admin/workspaces")]
 

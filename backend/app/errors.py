@@ -38,7 +38,14 @@ ERROR_CODES: dict[str, tuple[int, str]] = {
     "IDEMPOTENCY_MISMATCH": (409, "同一幂等键对应了不同的请求"),
     "CONFIRMATION_REQUIRED": (400, "此操作需要明确确认"),
     "INTERNAL_ERROR": (500, "服务内部错误"),
+    "CONSENT_REQUIRED": (403, "外部上传与计费需要逐次明确确认"),
+    "FEATURE_DISABLED": (409, "该功能在本工作区未开启（默认关闭）"),
+    "NOT_ELIGIBLE": (409, "该作品不在可送第二意见的范围（只限待复核或低置信度）"),
 }
+
+from .llm.client import LLM_ERRORS  # noqa: E402  (SAIG gateway errors share the same envelope)
+
+ERROR_CODES.update({code: (status, msg) for code, (status, msg, _retry) in LLM_ERRORS.items()})
 
 
 class ApiError(Exception):

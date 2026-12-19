@@ -16,6 +16,11 @@ from .db import connect, migrate
 from .errors import ApiError
 
 log = logging.getLogger("yinhe")
+if not log.handlers:  # app logs (already redacted at the source) next to uvicorn's access log
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(levelname)s:     %(name)s %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
 
 
 def create_app() -> FastAPI:
@@ -88,10 +93,22 @@ def create_app() -> FastAPI:
         log.exception("unhandled error %s", getattr(request.state, "request_id", None))
         return err(request, "INTERNAL_ERROR", 500, "服务内部错误，请凭 requestId 查日志")
 
-    from .routers import artifacts, judge, metadata, sources, system, works
+    from .routers import artifacts, judge, llm, metadata, sources, system, works
 
-    for r in (system.router, works.router, artifacts.router, metadata.router, sources.router, judge.router):
+    for r in (system.router, works.router, artifacts.router, metadata.router, sources.router, judge.router, llm.router):
         app.include_router(r, prefix="/api/v1")
+
+    @app.on_event("startup")
+    def _recover_saig() -> None:
+        from .db import connect, pending_migrations
+        from .llm import service
+
+        conn = connect()
+        try:
+            if not pending_migrations(conn):
+                service.recover_interrupted(conn)
+        finally:
+            conn.close()
     return app
 
 

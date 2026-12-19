@@ -4,12 +4,15 @@ import { Play, Download, FileJson, FileSpreadsheet, Printer, RotateCcw, Upload, 
 import { api, apiBlob, downloadFile, ensureSession, errText, saveSession, setActiveRole, storedSession, type Batch, type SessionInfo, type Work } from '../api'
 import { fmtBytes, fmtTime, usePoll, useToast } from '../hooks'
 import { VerdictBadge } from '../components/Status'
+import { ConsentDialog, SaigJudgeCard } from '../components/Saig'
+import type { Consent } from '../api'
 
 type Any = any
 
 const STATE_TEXT: Record<string, [string, string]> = {
   ready: ['green', '就绪'], real: ['green', '真实本地'], not_running: ['amber', '未运行'], not_ready: ['red', '未就绪'],
   unconfigured: ['red', '未配置'], none_required: ['blue', '无需外部服务'],
+  available: ['green', '真实可用'], not_configured: ['grey', '未配置'], upstream_error: ['red', '上游故障'], configured: ['amber', '已配置，尚未实测'],
 }
 
 export default function JudgePage() {
@@ -224,12 +227,15 @@ export default function JudgePage() {
                 <tr><td>OCR 模型</td><td><StateBadge s={ov.status.ocr.state} /> {ov.status.ocr.engine}（{ov.status.ocr.mode}）</td></tr>
                 <tr><td>独立读取器</td><td><StateBadge s={ov.status.metadataReader.state} /> {ov.status.metadataReader.reader}</td></tr>
                 <tr><td>任务 worker</td><td><StateBadge s={ov.status.worker.state} /> 队列 {ov.status.queue.queued} · 运行 {ov.status.queue.running} · 失败 {ov.status.queue.failed}</td></tr>
-                <tr><td>外部服务</td><td><StateBadge s={ov.status.externalServices.state} /> {ov.status.externalServices.note}</td></tr>
+                <tr><td>SAIG 大模型</td><td data-testid="llm-row"><StateBadge s={ov.status.llm?.state || 'not_configured'} /> {ov.status.llm?.textModel ? `${ov.status.llm.textModel} · ${ov.status.llm.host}` : '未配置（可选）'}</td></tr>
+                <tr><td>外部服务</td><td>{ov.status.externalServices.note}</td></tr>
               </tbody></table>
             )}
           </div>
         </div>
       </section>
+
+      {session && <section className="card" style={{ marginBottom: 20 }}><SaigJudgeCard /></section>}
 
       <section className="card" style={{ marginBottom: 20 }}>
         <h2 className="section-title">开发完成范围</h2>
@@ -287,6 +293,7 @@ export default function JudgePage() {
               {blindBatch.rejected > 0 && <span className="badge red sm">拒收 {blindBatch.rejected}</span>}
               <Link to="/?space=demo&tab=review" onClick={() => setActiveRole('judge')}>封存前去产品页人工复核 →</Link></div>
             <div className="progress"><div style={{ width: `${blindBatch.progress.total ? (100 * blindBatch.progress.done) / blindBatch.progress.total : 0}%` }} /></div>
+            <BlindSaig batchId={blindBatch.id} disabled={!!seal || !blindBatch.progress.finished} />
             <div className="row">
               <button className="btn primary" onClick={doSeal} disabled={!!seal || !blindBatch.progress.finished || busy === 'seal'} data-testid="seal"><Lock size={18} /> {seal ? '已封存' : '封存预测与哈希'}</button>
               <button className="btn primary" onClick={() => doScore()} disabled={!seal || busy === 'score'} data-testid="score"><ListChecks size={18} /> 打开答案评分</button>
@@ -298,8 +305,8 @@ export default function JudgePage() {
         {seal && (
           <details style={{ marginTop: 12 }} open={!score}>
             <summary>封存记录 {fmtTime(seal.createdAt)} · SHA-256 <span className="mono">{seal.payloadSha256.slice(0, 20)}…</span></summary>
-            <table className="data-table" style={{ marginTop: 8 }}><thead><tr><th>文件</th><th>原图 SHA-256</th><th>机器预测</th><th>人工纠正后</th></tr></thead>
-              <tbody>{seal.payload.items.map((i: Any) => <tr key={i.uploadName + (i.sha256 || '')}><td>{i.uploadName}</td><td className="hash">{i.sha256 ? i.sha256.slice(0, 16) + '…' : i.rejected}</td><td>{predText(i.machine)}</td><td>{predText(i.human)}</td></tr>)}</tbody></table>
+            <table className="data-table" style={{ marginTop: 8 }}><thead><tr><th>文件</th><th>原图 SHA-256</th><th>机器预测</th><th>人工纠正后</th>{seal.payload.saigRequested && <th>SAIG 第二意见</th>}</tr></thead>
+              <tbody>{seal.payload.items.map((i: Any) => <tr key={i.uploadName + (i.sha256 || '')}><td>{i.uploadName}</td><td className="hash">{i.sha256 ? i.sha256.slice(0, 16) + '…' : i.rejected}</td><td>{predText(i.machine)}</td><td>{predText(i.human)}</td>{seal.payload.saigRequested && <td>{predText(i.saig || { prediction: 'failed' })}</td>}</tr>)}</tbody></table>
           </details>
         )}
         {score && <ScoreView score={score} />}
@@ -358,7 +365,7 @@ export default function JudgePage() {
 }
 
 function predText(p: Any) {
-  const t: Record<string, string> = { visible: '有标识', absent: '未检出', pending: '待复核', failed: '失败' }
+  const t: Record<string, string> = { visible: '有标识', absent: '未检出', pending: '待复核', failed: '失败', not_requested: '未送（计待复核）' }
   return `${t[p.prediction] || p.prediction}${p.location && p.prediction === 'visible' ? ' · ' + p.location : ''}`
 }
 
@@ -390,14 +397,65 @@ function ScoreView({ score }: { score: Any }) {
       <div className="muted">答案来源 {score.answerSource} · 答案 SHA-256 {score.answerSha256.slice(0, 16)}… · 封存 {r.sealSha256.slice(0, 16)}… · {r.note}</div>
       {r.machine.locationRule && <div className="muted" data-testid="location-rule">{r.machine.locationRule}</div>}
       <div className="grid-2"><Block m={r.machine} title="机器预测（封存，人工纠正前）" /><Block m={r.human} title="人工纠正后（封存前完成的复核）" /></div>
-      <table className="data-table"><thead><tr><th>答案</th><th>文件</th><th>真值</th><th>机器</th><th>判定</th><th>人工后</th><th>判定</th></tr></thead>
+      {r.saig && <><Block m={r.saig} title="SAIG 第二意见（外部大模型，单独报告）" /><div className="muted" data-testid="saig-score-note">{r.saig.source}。未送或失败的样本按待复核/失败计入分母；本地两套预测不受影响。</div></>}
+      <table className="data-table"><thead><tr><th>答案</th><th>文件</th><th>真值</th><th>机器</th><th>判定</th><th>人工后</th><th>判定</th>{r.saig && <><th>SAIG</th><th>判定</th></>}</tr></thead>
         <tbody>{r.machine.rows.map((row: Any, i: number) => {
           const h = r.human.rows[i]
           return <tr key={row.sha256}><td>{row.answerId}</td><td>{row.uploadName || '—'}</td><td>{row.truthVisible ? `有 · ${row.truthLocation || '—'}` : '无'}{row.truthVisible && row.truthLocationNormalized && row.truthLocationNormalized !== row.truthLocation ? <span className="muted">（按“{row.truthLocationNormalized}”比对）</span> : null}</td>
             <td>{predText({ prediction: row.prediction, location: row.predictedLocation })}</td><td><span className={`badge sm ${row.correct ? 'green' : 'red'}`}>{row.verdict}</span></td>
-            <td>{predText({ prediction: h.prediction, location: h.predictedLocation })}</td><td><span className={`badge sm ${h.correct ? 'green' : 'red'}`}>{h.verdict}</span></td></tr>
+            <td>{predText({ prediction: h.prediction, location: h.predictedLocation })}</td><td><span className={`badge sm ${h.correct ? 'green' : 'red'}`}>{h.verdict}</span></td>
+            {r.saig && (() => { const g = r.saig.rows[i]; return <><td>{predText({ prediction: g.prediction, location: g.predictedLocation })}</td><td><span className={`badge sm ${g.correct ? 'green' : 'red'}`}>{g.verdict}</span></td></> })()}</tr>
         })}</tbody></table>
       <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={async () => { const { blob } = await apiBlob(`/judge/scores`, { role: 'judge' }); const u = URL.createObjectURL(blob); window.open(u) }}>查看评分原始 JSON</button>
+    </div>
+  )
+}
+
+/** Judge-only, explicit: send the blind batch to SAIG for a separate, third prediction set (before sealing). */
+function BlindSaig({ batchId, disabled }: { batchId: string; disabled: boolean }) {
+  const toast = useToast()
+  const [scope, setScope] = useState<'eligible' | 'all'>('eligible')
+  const [info, setInfo] = useState<{ enabled: boolean; configured: boolean; host: string | null; counts: Record<string, number> } | null>(null)
+  const [plan, setPlan] = useState<{ wouldSend: number; host: string | null } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => {
+    try { setInfo(await api<Any>(`/second-opinions?batchId=${batchId}`, { role: 'judge' })) } catch { /* shown via actions */ }
+  }, [batchId])
+  useEffect(() => { load() }, [load])
+  usePoll(async () => { await load(); return !info || (info.counts.queued + info.counts.running === 0) }, 1500, !!info && info.counts.queued + info.counts.running > 0)
+  const toggle = async (enabled: boolean) => {
+    try { await api('/settings/second-opinion', { method: 'PUT', body: { enabled }, role: 'judge' }); await load() } catch (e) { toast(errText(e), 'error') }
+  }
+  const prepare = async () => {
+    try { setPlan(await api<Any>(`/judge/blind/${batchId}/second-opinions`, { body: { scope, dryRun: true }, role: 'judge' })) } catch (e) { toast(errText(e), 'error') }
+  }
+  const send = async (consent: Consent) => {
+    setPlan(null); setBusy(true)
+    try { const r = await api<Any>(`/judge/blind/${batchId}/second-opinions`, { body: { scope, consent }, role: 'judge' }); toast(`已排队 ${r.queued} 张送 SAIG（计费 ${r.paidCalls} 次）`); await load() } catch (e) { toast(errText(e), 'error') } finally { setBusy(false) }
+  }
+  if (!info) return null
+  const c = info.counts
+  return (
+    <div className="saig-panel" data-testid="blind-saig">
+      <div className="row">
+        <b>SAIG 第二意见（可选，默认关闭）</b>
+        <label className="check-row" style={{ margin: 0 }}><input type="checkbox" checked={info.enabled} disabled={!info.configured || disabled} onChange={(e) => toggle(e.target.checked)} data-testid="blind-saig-enable" /> 开启</label>
+        <span className="grow" />
+        {(c.ok + c.failed + c.queued + c.running > 0) && <span className="muted">已送 {c.ok + c.failed + c.queued + c.running}：成功 {c.ok} · 失败 {c.failed} · 进行中 {c.queued + c.running}</span>}
+      </div>
+      {!info.configured && <div className="muted">SAIG 未配置：盲测只用本地检测（默认就是这样）。</div>}
+      {info.configured && info.enabled && (
+        <div className="row">
+          <select className="filter" value={scope} onChange={(e) => setScope(e.target.value as 'eligible' | 'all')} aria-label="送审范围" disabled={disabled}>
+            <option value="eligible">只送待复核/低置信度</option><option value="all">全部送审</option>
+          </select>
+          <button className="btn sm" onClick={prepare} disabled={disabled || busy || c.queued + c.running > 0} data-testid="blind-saig-send">送 SAIG 第二意见</button>
+          <span className="muted">结果作为第三套预测单独封存、单独计分；本地预测不变。</span>
+        </div>
+      )}
+      {plan && (plan.wouldSend === 0
+        ? <div className="alert info">按当前范围没有需要上传的图片。<button className="btn sm" onClick={() => setPlan(null)}>知道了</button></div>
+        : <ConsentDialog title="盲测送 SAIG 第二意见" what={`盲测批次中 ${plan.wouldSend} 张图片的图像像素（服务端重新编码，不含文件名、元数据与答案）`} host={plan.host} calls={plan.wouldSend} onConfirm={send} onClose={() => setPlan(null)} />)}
     </div>
   )
 }

@@ -49,7 +49,9 @@ scripts/test-all.sh
 scripts/test-real.sh
 ```
 
-真实引擎补测：起一套隔离测试栈，用真实 OCR 与 ExifTool 跑评委页全部可自动化用例（cases.json 23 题）、盲测封存评分，并打印每题判定。本题没有付费或外部服务；如需与经授权的真实平台导出图交叉验证，见 docs/standards.md §5。
+真实引擎补测：起一套隔离测试栈，用真实 OCR 与 ExifTool 跑评委页全部可自动化用例（cases.json 23 题）、盲测封存评分（只用本地检测），并打印每题判定。若 `backend/.env` 配了 SAIG，再经本后端真实调用 SAIG（计费，见下文“SAIG 大模型”）；`SAIG_REAL=0 scripts/test-real.sh` 跳过付费部分。如需与经授权的真实平台导出图交叉验证，见 docs/standards.md §5。
+
+默认的 `scripts/test-all.sh` 从不调用 SAIG：pytest 启动时清掉所有 `SAIG_*` 变量并且不读 `backend/.env`，SAIG 行为用测试内的假网关（httpx MockTransport）验证；E2E 测试栈同样不加载密钥（`scripts/test-stack.sh` 只在 `SAIG_REAL=1` 时读 `backend/.env`）。
 
 ```bash
 scripts/eval-detector.sh
@@ -72,7 +74,7 @@ rm -rf backend/.test-data frontend/test-results frontend/playwright-report
 | `backend/tests` | pytest（`-m unit` / `-m integration` / `-m api`） |
 | `backend/tools` | 合成测试集生成与检测评测脚本 |
 | `frontend/src` | React + TypeScript + Vite：五个产品画面、导出浮层、评委页、打印报告 |
-| `frontend/e2e` | Playwright 端到端 |
+| `frontend/e2e` | Playwright 端到端（`e2e-real/`：只在 test-real 里跑的真实 SAIG 浏览器链路） |
 | `scripts/` | setup / start / stop / reset-demo / test-all / test-real / eval-detector / test-stack / api-examples / fetch_exiftool |
 | `docs/` | 依据与差距、API、验收矩阵、清单、演示稿；原交接材料（design、fixtures、index.html） |
 | `evidence/` | 5 张真实应用截图与脱敏测试报告 |
@@ -102,7 +104,100 @@ rm -rf backend/.test-data frontend/test-results frontend/playwright-report
 | React / react-router-dom / lucide-react / Vite / TypeScript | 见 package-lock.json | npm | MIT / ISC | node_modules 129 MB | 前端 |
 | @playwright/test | 1.66.1 | npm | Apache-2.0 | 随 node_modules | 端到端（使用系统 Chrome，不另下浏览器） |
 
-Python 虚拟环境共约 250 MB。没有调用任何付费 API、没有外部上传；OCR 与读回全部在本机完成。
+Python 虚拟环境共约 250 MB。OCR、补标、隐式标识写入与读回全部在本机完成；唯一的外部能力是可选的 SAIG 大模型（见下节），默认不调用。
+
+## SAIG 大模型（可选外部能力，计费，默认不调用）
+
+任务书原则不变：默认本地处理，外部上传必须经明确授权。SAIG 只做两件辅助的事，结果单独记录来源，从不覆盖本地 OCR 结论：
+
+1. **视觉第二意见**：只对“待复核”或本地置信度低于 0.85 的作品，由用户在定位屏点“发送到 SAIG 复核”。弹窗写明会上传到外部网关、按调用计费，两项都勾选才发送。发出去的只有像素：服务端从解码后的像素重新编码，不含文件名、XMP/EXIF 等元数据和登记信息。第二意见默认关闭，按工作区开启。
+2. **文字说明**：定位屏的“复核说明”只发识别片段文字、位置、置信度与状态；档案屏的“来源摘要”只发登记字段，权利人和登记人脱敏，不发联系方式和附件。支持追问，每个对话最多 6 轮。
+   - 服务端对输出做规则拦截：法律结论、服务提供者身份或编号、去除/遮挡/淡化标识类语句会被删除，并显示拦截了几句。
+   - 每条说明都附“本说明由外部大模型生成，仅供人工复核参考；登记和检测不是法律意见，也不是版权确权。”
+
+盲测默认只用本地检测，封存流程不变。评委在封存前明确开启并确认费用后，可以把批次（只送待复核/低置信度，或全部）送 SAIG；先用 `dryRun` 算出张数再确认。SAIG 结果作为第三套预测一起封存、单独计分；没送的按待复核计入分母，失败的按失败计入分母。本地两套成绩不受影响。
+
+### 改动文件
+
+- 后端：`backend/app/llm/`（`config.py` 集中配置；`client.py` 网关客户端：超时、并发上限、本地限流、错误分类、有上限的重试、脱敏日志；`structured.py` JSON Schema 校验与有上限的修复；`prompts.py` 系统提示词与输出 schema；`guard.py` 输出拦截；`service.py` 第二意见、说明、状态与启动恢复）
+- 后端：`backend/app/routers/llm.py`（接口），`backend/migrations/0002_saig.sql`（`workspace_settings` / `llm_calls` / `second_opinions` / `assist_threads`）
+- 后端（修改）：`app/errors.py`（LLM_* 错误码）、`app/main.py`（挂载与启动恢复）、`app/routers/system.py`（`/ready` 的 `llm` 组件）、`app/routers/judge.py` 与 `app/judge/scoring.py`（SAIG 第三套预测单独封存、单独计分）、`app/auth.py`
+- 前端：`frontend/src/components/Saig.tsx`（确认弹窗、第二意见面板、说明面板、评委页状态与联通测试），`pages/LocatePage.tsx`、`pages/ArchivePage.tsx`、`pages/JudgePage.tsx`、`api.ts`、`styles.css`
+- 测试与脚本：`backend/tests/test_unit_llm.py`、`backend/tests/test_api_llm.py`、`backend/tools/saig_real.py`、`frontend/e2e-real/saig-ping.spec.ts`、`frontend/playwright.real.config.ts`，以及 `scripts/start.sh`、`scripts/test-stack.sh`、`scripts/test-real.sh`
+- 证据：`evidence/saig/`
+
+### 启动
+
+把下列变量写进 `backend/.env`（已被 git 忽略；只写名字，值不进前端、日志、截图或提交），然后运行 `scripts/start.sh`：
+
+```
+SAIG_BASE_URL   SAIG_API_KEY   SAIG_MODEL   SAIG_VISION_MODEL（可空，默认同 SAIG_MODEL）
+SAIG_TIMEOUT_SECONDS  SAIG_VISION_TIMEOUT_SECONDS  SAIG_MAX_CONCURRENCY  SAIG_RATE_PER_MIN
+SAIG_MAX_RETRIES  SAIG_MAX_REPAIRS  SAIG_MAX_IMAGE_SIDE  SAIG_QUEUE_WAIT_SECONDS
+```
+
+如果 `backend/.env` 和环境变量里都没有密钥，`start.sh` 会静默尝试 macOS 钥匙串项 `SAIG-2026-Claude-Code`（账户 `qidu`）。读不到就当作未配置，不会创建钥匙串项，也不回显。未配置时工具照常本地运行，`/ready` 和评委页显示“未配置”。
+
+状态三分，`GET /api/v1/llm/status`、`/ready` 的 `components.llm` 和评委页都显示：
+
+- 真实可用：不计费的 `GET /models` 检查（60 秒缓存，5 秒超时）或最近一次真实调用成功
+- 未配置
+- 上游故障：最近一次检查或调用失败，附错误码
+
+配好但还没检查过时显示“已配置，尚未实测”。
+
+### 调用
+
+前端只调本后端，后端再调 SAIG。每个计费接口都要求请求体带 `"consent": {"externalUpload": true, "cost": true}`，缺了返回 403 `CONSENT_REQUIRED`：
+
+| 接口 | 用途 | 计费 |
+|---|---|---|
+| `POST /api/v1/llm/ping` | 发送“只回复 SAIG OK”，返回回复、模型、耗时、上游与本机 requestId | 1 次 |
+| `PUT /api/v1/settings/second-opinion` `{"enabled": true}` | 本工作区开启第二意见（默认关） | 否 |
+| `POST /api/v1/second-opinions` `{"workId", "consent"}` | 单张第二意见（只限待复核/低置信度，否则 409 `NOT_ELIGIBLE`） | 1 次起（含 schema 修复） |
+| `POST /api/v1/assist/review-note`、`/assist/source-summary` `{"workId", "consent", "threadId"?, "question"?}` | 复核说明 / 来源摘要，可追问 | 每轮 1 次起 |
+| `POST /api/v1/judge/blind/{batchId}/second-opinions` `{"scope", "dryRun"?, "consent"}` | 评委：盲测批次送第二意见（封存前，异步） | 每张 1 次起 |
+
+错误分类：
+
+| 错误码 | HTTP | 是否重试 |
+|---|---|---|
+| `LLM_AUTH`（上游 401） | 502 | 从不重试 |
+| `LLM_FORBIDDEN`（上游 403） | 502 | 从不重试 |
+| `LLM_RATE_LIMITED`（上游 429） | 429 | 按 Retry-After 重试，最多等 8 秒 |
+| `LLM_UPSTREAM`（上游 5xx） | 502 | 重试 |
+| `LLM_TIMEOUT` | 504 | 重试 |
+| `LLM_NETWORK` | 502 | 重试 |
+| `LLM_SCHEMA_INVALID`（修复次数用尽） | 502 | — |
+| `LLM_LOCAL_RATE_LIMITED`（本地每分钟上限） | 429 | — |
+| `LLM_BUSY`（并发排队超时） | 503 | — |
+| `LLM_NOT_CONFIGURED` | 503 | — |
+
+重试次数上限为 `SAIG_MAX_RETRIES`。每次调用都记入 `llm_calls`（用途、模型、状态、错误码、耗时、上游与本机 requestId，不存提示词和密钥）。
+
+### 切换模型
+
+改 `SAIG_MODEL`（文本）和 `SAIG_VISION_MODEL`（视觉）后重启 API。网关可用模型名用 `GET {SAIG_BASE_URL}/models` 查（不计费），评委页的不计费检查也会显示当前模型是否在列表里。2026-12-19 实测（项目自制图上写“AI生成 4932”，每个模型 1 次计费调用）以下模型都能读图并准确读出文字：
+
+| 模型 | 耗时 |
+|---|---|
+| qwen4-max（当前默认，文本与视觉同用） | 3393 ms |
+| qwen3.8-max | 2404 ms |
+| qwen3.7-plus | 3326 ms |
+| qwen3.8-flash | 3250 ms |
+| kimi-k3.1-pro | 2215 ms |
+| glm-5.4 | 1639 ms |
+
+`qwen-image*`、`wan*` 是生图模型，不用于本工具。
+
+### 真实测试结果
+
+见 [evidence/saig/](evidence/saig/)，均为经浏览器 → 本后端 → SAIG 的真实调用，已脱敏，不含密钥：
+
+- `ping-browser.json`：回复 “SAIG OK”，qwen4-max，1783 ms
+- `second-opinion-browser.json`：一张本地判为待复核的自制图（图上写的是易混淆的“A1生成”）。SAIG 读作“AI生成”·右下·0.90，本地结论保持待复核。这也说明模型意见只能作复核参考。
+- `review-note-browser.json`：复核说明正常生成。规则拦截误删了一句描述图像质量的话；规则已收窄，并把这句真实输出加为回归用例。
+- `test-real-saig.json`、`ping-e2e.json` 与 `ping-e2e.png`：`scripts/test-real.sh` 的付费部分，次数见 [evidence/test-report.md](evidence/test-report.md)。
 
 ## 设计交接（原材料，保留）
 

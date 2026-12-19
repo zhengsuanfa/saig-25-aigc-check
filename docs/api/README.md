@@ -69,6 +69,20 @@
 | GET | `/api/v1/judge/runs` | 本演示空间的执行记录 | 评委演示 |
 | GET | `/api/v1/judge/report` | 导出报告（JSON 或 CSV） | 评委演示 |
 
+### SAIG 大模型（可选，计费；每个计费请求须带 `"consent": {"externalUpload": true, "cost": true}`）
+
+| 方法 | 路径 | 用途 | 权限 |
+|---|---|---|---|
+| GET | `/api/v1/llm/status` | 真实可用 / 未配置 / 上游故障（登录后 `?probe=true` 做不计费的 GET /models 检查，60 秒缓存） | 公开（不含密钥） |
+| POST | `/api/v1/llm/ping` | 联通测试：发送“只回复 SAIG OK”（计费 1 次） | 成员 |
+| GET/PUT | `/api/v1/settings/second-opinion` | 本工作区第二意见开关（默认关闭） | 成员 |
+| POST | `/api/v1/second-opinions` | 单张作品第二意见（只限待复核或本地置信度 < 0.85；只发重新编码的像素） | 成员 |
+| GET | `/api/v1/second-opinions?workId=|batchId=` | 第二意见记录（与本地检测分开存）、是否可送及原因 | 成员 |
+| POST | `/api/v1/judge/blind/{batch_id}/second-opinions` | 评委：封存前把盲测批次送第二意见（`scope` eligible/all，`dryRun` 只算张数） | 评委演示 |
+| POST | `/api/v1/assist/review-note` | 复核说明（只发识别片段文字；可带 `threadId`+`question` 追问，最多 6 轮） | 成员 |
+| POST | `/api/v1/assist/source-summary` | 来源摘要（只发脱敏登记字段） | 成员 |
+| GET | `/api/v1/assist/threads?workId=` | 作品的模型说明记录 | 成员 |
+
 ## 错误码
 
 | code | HTTP | 含义 |
@@ -102,6 +116,21 @@
 | `IDEMPOTENCY_MISMATCH` | 409 | 同一幂等键对应了不同的请求 |
 | `CONFIRMATION_REQUIRED` | 400 | 此操作需要明确确认 |
 | `INTERNAL_ERROR` | 500 | 服务内部错误 |
+| `CONSENT_REQUIRED` | 403 | 外部上传与计费需要逐次明确确认 |
+| `FEATURE_DISABLED` | 409 | 该功能在本工作区未开启（默认关闭） |
+| `NOT_ELIGIBLE` | 409 | 该作品不在可送第二意见的范围（只限待复核或低置信度） |
+| `LLM_NOT_CONFIGURED` | 503 | SAIG 大模型未配置（缺少 SAIG_BASE_URL / SAIG_API_KEY / SAIG_MODEL） |
+| `LLM_AUTH` | 502 | SAIG 拒绝了凭据（401），请检查 SAIG_API_KEY；不重试 |
+| `LLM_FORBIDDEN` | 502 | SAIG 拒绝访问该模型（403）；不重试 |
+| `LLM_BAD_REQUEST` | 502 | SAIG 认为请求不合法（4xx）；不重试 |
+| `LLM_RATE_LIMITED` | 429 | SAIG 限流（429），已按退避重试仍未成功 |
+| `LLM_UPSTREAM` | 502 | SAIG 上游故障（5xx），已按退避重试仍未成功 |
+| `LLM_TIMEOUT` | 504 | SAIG 调用超时，已按退避重试仍未成功 |
+| `LLM_NETWORK` | 502 | 无法连接 SAIG 网关 |
+| `LLM_BAD_RESPONSE` | 502 | SAIG 返回内容无法解析 |
+| `LLM_SCHEMA_INVALID` | 502 | 模型输出多次修复后仍不符合要求的结构，已放弃（未使用任何未校验内容） |
+| `LLM_LOCAL_RATE_LIMITED` | 429 | 本机对 SAIG 调用限流：每分钟次数已达上限 |
+| `LLM_BUSY` | 503 | SAIG 并发调用已满，排队超时 |
 
 ## 可运行示例
 

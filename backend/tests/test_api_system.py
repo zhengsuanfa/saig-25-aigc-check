@@ -30,11 +30,13 @@ def test_ready_reports_real_components(public):
     c = body["components"]
     assert body["ready"] is True
     assert c["database"]["state"] == "ready" and c["database"]["pendingMigrations"] == [] and c["database"]["env"] == "test"
-    assert c["database"]["schemaVersion"] == "0001_init"
+    assert c["database"]["schemaVersion"] == "0002_saig"
     assert c["storage"]["state"] == "ready"
     assert c["metadataReader"]["state"] == "real" and c["metadataReader"]["reader"].startswith("ExifTool ")
     assert c["ocr"]["state"] == "real"
-    assert c["externalServices"]["state"] == "none_required"
+    # SAIG is optional and not configured in tests: reported as such, and not required for ready
+    assert c["externalServices"]["state"] == "not_configured" and c["llm"]["state"] == "not_configured"
+    assert c["llm"]["keyConfigured"] is False and "apiKey" not in c["llm"]
     assert body["workerRunning"] is False  # no worker process in the test run; reported, not faked
 
 

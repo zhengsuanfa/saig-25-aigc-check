@@ -4,6 +4,7 @@ import { Download, Layers, Brush, User, CalendarDays, Link2, Plus, Eye, Info, Sa
 import { api, downloadFile, errText, STATUS_TEXT, type Artifact, type Source, type Work } from '../api'
 import { AuthedImg, fmtBytes, fmtTime, useToast } from '../hooks'
 import { FootNote, PageHeader } from '../components/Shell'
+import { AssistPanel } from '../components/Saig'
 
 interface Options { sourceCategories: string[]; creationMethods: string[] }
 interface ExportResult { id: string; filename: string; sha256: string; sizeBytes: number; rowCount: number; unregistered: { code: string; originalName: string }[]; downloadUrl: string }
@@ -150,6 +151,7 @@ export default function ArchivePage() {
                   <span className="grow" />
                   <button className="btn big primary" onClick={save} disabled={saving || loadedFor !== selId} data-testid="save-source">{saving ? <Loader2 className="spin" /> : <Save size={24} />} 保存登记</button>
                 </div>
+                {source && selId && <AssistPanel workId={selId} kind="source_summary" title="来源摘要（SAIG 文本模型）" what="本作品已保存的来源登记字段（权利人、登记人已脱敏；不含联系方式与附件内容）" />}
               </div>
             )}
           </div>
