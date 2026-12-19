@@ -146,6 +146,7 @@ test('P11-P12 source register with evidence, CSV export download, safe cells, re
   await useOperator(page)
   await page.getByRole('link', { name: '作品档案' }).click()
   await page.getByTestId('archive-item').filter({ hasText: 'authorized.png' }).click()
+  await expect(page.getByTestId('s-cat')).toBeEnabled() // form unlocks once the selected work's record has loaded
   await page.getByTestId('s-cat').selectOption('授权素材')
   await page.getByTestId('s-method').selectOption('人工创作')
   await page.getByTestId('s-registrant').fill('SAIG-25 QA')

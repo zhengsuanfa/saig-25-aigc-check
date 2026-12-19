@@ -58,6 +58,7 @@ test('capture 01-05 + judge', async ({ page }) => {
   // 05 archive + export overlay
   await page.goto('/archive?space=demo')
   await page.getByTestId('archive-item').filter({ hasText: '02.png' }).click()
+  await expect(page.getByTestId('s-cat')).toBeEnabled() // form unlocks once the selected work's record has loaded
   await page.getByTestId('s-cat').selectOption('授权素材')
   await page.getByTestId('s-method').selectOption('人工创作')
   await page.getByTestId('s-registrant').fill('SAIG-25 QA')

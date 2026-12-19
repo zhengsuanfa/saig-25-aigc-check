@@ -393,8 +393,8 @@ function ScoreView({ score }: { score: Any }) {
         <tbody>{r.machine.rows.map((row: Any, i: number) => {
           const h = r.human.rows[i]
           return <tr key={row.sha256}><td>{row.answerId}</td><td>{row.uploadName || '—'}</td><td>{row.truthVisible ? `有 · ${row.truthLocation}` : '无'}</td>
-            <td>{row.prediction}{row.predictedLocation && row.prediction === 'visible' ? ` · ${row.predictedLocation}` : ''}</td><td><span className={`badge sm ${row.correct ? 'green' : 'red'}`}>{row.verdict}</span></td>
-            <td>{h.prediction}{h.predictedLocation && h.prediction === 'visible' ? ` · ${h.predictedLocation}` : ''}</td><td><span className={`badge sm ${h.correct ? 'green' : 'red'}`}>{h.verdict}</span></td></tr>
+            <td>{predText({ prediction: row.prediction, location: row.predictedLocation })}</td><td><span className={`badge sm ${row.correct ? 'green' : 'red'}`}>{row.verdict}</span></td>
+            <td>{predText({ prediction: h.prediction, location: h.predictedLocation })}</td><td><span className={`badge sm ${h.correct ? 'green' : 'red'}`}>{h.verdict}</span></td></tr>
         })}</tbody></table>
       <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={async () => { const { blob } = await apiBlob(`/judge/scores`, { role: 'judge' }); const u = URL.createObjectURL(blob); window.open(u) }}>查看评分原始 JSON</button>
     </div>

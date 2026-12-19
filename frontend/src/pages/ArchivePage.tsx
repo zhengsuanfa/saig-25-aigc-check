@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Download, Layers, Brush, User, CalendarDays, Link2, Plus, Eye, Info, Save, FileUp, Loader2, X, CheckCircle2, AlertTriangle } from 'lucide-react'
-import { api, downloadFile, errText, type Artifact, type Source, type Work } from '../api'
+import { api, downloadFile, errText, STATUS_TEXT, type Artifact, type Source, type Work } from '../api'
 import { AuthedImg, fmtBytes, fmtTime, useToast } from '../hooks'
 import { FootNote, PageHeader } from '../components/Shell'
 
@@ -37,10 +37,17 @@ export default function ArchivePage() {
   }, [selId, setParams])
   useEffect(() => { loadList() }, [loadList])
 
+  // the form stays disabled until THIS work's record has loaded, so early typing is never overwritten,
+  // and a slow answer for a previously selected work is ignored
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const selRef = useRef(selId)
+  selRef.current = selId
   const loadSel = useCallback(async () => {
     if (!selId) return
+    setLoadedFor(null)
     try {
       const [s, a] = await Promise.all([api<{ items: Source[] }>(`/sources?workId=${selId}`), api<{ items: Artifact[] }>(`/artifacts?workId=${selId}`)])
+      if (selRef.current !== selId) return
       const src = s.items[0] || null
       setSource(src)
       setArts(a.items)
@@ -49,6 +56,7 @@ export default function ArchivePage() {
         sourceCategory: src.sourceCategory, creationMethod: src.creationMethod, registrant: src.registrant, registeredOn: src.registeredOn,
         licenseScope: src.licenseScope, rightsHolder: src.rightsHolder || '', contact: '', linkedArtifactId: src.linkedArtifact?.id || '', note: src.note || '',
       } : { sourceCategory: '', creationMethod: '', registrant: localStorage.getItem('yinhe.reviewer') || '', registeredOn: today(), licenseScope: '', rightsHolder: '', contact: '', linkedArtifactId: a.items[0]?.id || '', note: '' })
+      setLoadedFor(selId)
     } catch (e) { toast(errText(e), 'error') }
   }, [selId, toast])
   useEffect(() => { loadSel() }, [loadSel])
@@ -110,10 +118,11 @@ export default function ArchivePage() {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 28, fontWeight: 700 }}>{work.originalName} <span className="muted" style={{ fontWeight: 400 }}>{work.code}</span></div>
                     <div className="hash">SHA-256 {work.sha256}</div>
-                    <div className="muted" style={{ fontSize: 14 }}>{work.width}×{work.height} · {fmtBytes(work.sizeBytes)} · 显式 {work.explicitStatus} · 隐式 {work.implicit?.hasLabel ? '有' : '无'}</div>
+                    <div className="muted" style={{ fontSize: 14 }}>{work.width}×{work.height} · {fmtBytes(work.sizeBytes)} · 显式 {STATUS_TEXT[work.explicitStatus] || work.explicitStatus} · 隐式 {work.implicit?.hasLabel ? '有' : '无'}</div>
                   </div>
                 </div>
                 <div className="band">来源登记 {source && <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>更新于 {fmtTime(source.updatedAt)}</span>}</div>
+                <fieldset disabled={loadedFor !== selId} aria-busy={loadedFor !== selId} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} className="col">
                 <div className="grid-2" style={{ gap: 14 }}>
                   <Field icon={<Layers size={22} />} label="素材来源" id="s-cat"><select id="s-cat" className="input select" aria-invalid={inv('sourceCategory')} value={form.sourceCategory} onChange={(e) => setForm({ ...form, sourceCategory: e.target.value })} data-testid="s-cat"><option value="">请选择</option>{opts.sourceCategories.map((c) => <option key={c}>{c}</option>)}</select></Field>
                   <Field icon={<Brush size={22} />} label="创作方式" id="s-method"><select id="s-method" className="input select" aria-invalid={inv('creationMethod')} value={form.creationMethod} onChange={(e) => setForm({ ...form, creationMethod: e.target.value })} data-testid="s-method"><option value="">请选择</option>{opts.creationMethods.map((c) => <option key={c}>{c}</option>)}</select></Field>
@@ -125,6 +134,7 @@ export default function ArchivePage() {
                   <Field icon={<Link2 size={22} />} label="关联副本" id="s-art"><select id="s-art" className="input select" value={form.linkedArtifactId} onChange={(e) => setForm({ ...form, linkedArtifactId: e.target.value })}><option value="">无</option>{arts.map((a) => <option key={a.id} value={a.id}>{a.filename}（{a.kind === 'metadata_copy' ? '隐式' : '显式'}）</option>)}</select></Field>
                 </div>
                 <Field icon={<Info size={22} />} label="备注" id="s-note"><input id="s-note" className="input" value={form.note} maxLength={500} onChange={(e) => setForm({ ...form, note: e.target.value })} /></Field>
+                </fieldset>
                 <div className="band">凭据附件 <button className="btn sm" onClick={() => evRef.current?.click()} disabled={!source}><Plus size={18} /> 添加凭据</button></div>
                 <input ref={evRef} type="file" hidden accept="application/pdf,image/png,image/jpeg" onChange={(e) => { const f = e.target.files?.[0]; if (f) addEvidence(f); e.target.value = '' }} data-testid="evidence-input" />
                 {!source && <div className="muted">保存登记后可添加凭据（PDF / PNG / JPEG，≤ 10 MB）。</div>}
@@ -138,7 +148,7 @@ export default function ArchivePage() {
                 <div className="row" style={{ marginTop: 8 }}>
                   <span className="row" style={{ gap: 8, color: 'var(--ink-2)', fontSize: 17 }}><Info size={22} /> 登记不代表权属认定</span>
                   <span className="grow" />
-                  <button className="btn big primary" onClick={save} disabled={saving} data-testid="save-source">{saving ? <Loader2 className="spin" /> : <Save size={24} />} 保存登记</button>
+                  <button className="btn big primary" onClick={save} disabled={saving || loadedFor !== selId} data-testid="save-source">{saving ? <Loader2 className="spin" /> : <Save size={24} />} 保存登记</button>
                 </div>
               </div>
             )}
