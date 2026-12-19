@@ -25,10 +25,10 @@
 | 后端 integration（真实 SQLite + 文件 + worker + 本地 OCR + ExifTool 子进程） | `… -m integration` | 40 | 0 | 0 | 0 | 72.7 s |
 | 后端 API 契约（TestClient） | `… -m api` | 133 | 0 | 0 | 0 | 74.2 s |
 | 前端类型检查 + 构建 | `npx tsc --noEmit && npx vite build` | 通过 | 0 | — | — | — |
-| Playwright 端到端（系统 Chrome，真实点击、上传、下载后解析） | `cd frontend && npx playwright test` | 24 | 0 | 0 | 0 | 2.0 min |
+| Playwright 端到端（系统 Chrome，真实点击、上传、下载后解析） | `cd frontend && npx playwright test` | 25 | 0 | 0 | 0 | 2.0 min |
 | API 示例脚本（新隔离栈上实跑） | `scripts/api-examples.sh` | 通过 | 0 | — | — | — |
 
-后端合计 422 个用例（249 + 40 + 133），三层互不重叠；全部未跳过。其中 SAIG 相关 unit 29、api 13 用测试内的假网关（httpx MockTransport），默认测试从不调用付费 API。E2E 24 个 = 原 18 个 + S01–S02（SAIG 未配置的如实显示、确认弹窗未勾选或取消时不发送）+ M01–M04（动效：懒加载、WebGL 路径、减少动态效果与无 WebGL 兜底、隐藏暂停、点击与焦点不受影响、离开释放；M05 在 P05–P07 内）。E2E 每个用例自动记录浏览器 console error、pageerror、失败或 5xx 的 API 请求，出现非预期项即判失败；故意触发的 4xx（如未授权写入）在各用例内逐条声明。
+后端合计 422 个用例（249 + 40 + 133），三层互不重叠；全部未跳过。其中 SAIG 相关 unit 29、api 13 用测试内的假网关（httpx MockTransport），默认测试从不调用付费 API。E2E 25 个 = 原 18 个 + S01–S02（SAIG 未配置的如实显示、确认弹窗未勾选或取消时不发送）+ M01–M04（动效：懒加载、WebGL 路径、减少动态效果与无 WebGL 兜底、隐藏暂停、点击与焦点不受影响、离开释放；M05 在 P05–P07 内）。E2E 每个用例自动记录浏览器 console error、pageerror、失败或 5xx 的 API 请求，出现非预期项即判失败；故意触发的 4xx（如未授权写入）在各用例内逐条声明。；另加 J06b（盲测包里 02.png 与 authorized.png 字节相同，评委页演示入口按上传条目而不是文件名定位作品）。2026-12-19 录评审视频时发现该入口落空并修复；机器满载（load ≈ 50）时一次全量 E2E 曾有 J03、S01 等待检测超时，负载回落后同一套用例全量重跑 25/25 通过，未放宽任何超时
 
 自动化与人工的分界：上表全部为自动执行。视觉与设计稿比对、导师现场盲测、真实平台样本交叉验证属于人工或阻塞项，见 [docs/acceptance-matrix.md](../docs/acceptance-matrix.md)。
 
