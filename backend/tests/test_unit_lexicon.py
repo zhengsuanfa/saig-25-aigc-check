@@ -43,6 +43,7 @@ def test_positive_wordings_are_strong(text, phrase):
     "A1 设计", "AI 设计", "SAIG 2025", "PRINT INDEX", "Thai generated", "AIR生成", "AIR", "PAINT", "RAIN",
     "MAIN STREET", "Studio A", "生成器", "合成材料", "智能家居", "原创", "设计稿 V2", "Series 07", "MAID generated",
     "EMAIL生成", "人工智能", "AI", "生成", "", "   ", "——",
+    "PLAN A生成", "DATA合成", "A生", "A 级生成器",
 ])
 def test_decoys_and_lookalikes_do_not_match(text):
     assert match_text(text) is None, (text, match_text(text))
@@ -52,6 +53,8 @@ def test_decoys_and_lookalikes_do_not_match(text):
     ("A1生成", "confusable_subject_verb"),   # digit 1 instead of I: never auto-confirmed
     ("AI生戍", "fuzzy_verb"),               # OCR misread of 成
     ("智能生成", "partial_subject"),          # 人工 cut off
+    ("申A生成", "dropped_I"),                 # thin I of "AI" lost against a busy background (由AI生成)
+    ("A合成", "dropped_I"),
 ])
 def test_confusable_wordings_go_to_review(text, reason):
     m = match_text(text)

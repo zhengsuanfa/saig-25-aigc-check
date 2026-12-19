@@ -115,6 +115,12 @@ def match_text(raw: str) -> Match | None:
             return Match("strong", "AIGC", subject, 1.0, "standalone_aigc")
     if best is None and re.search(r"智能(生成|合成)", t):
         best = Match("weak", "人工智能生成", t, 0.6, "partial_subject")
+    if best is None:
+        # The thin capital I of "AI" is easily lost when a semi-transparent label sits on a busy background
+        # ("由AI生成" read as "申A生成"). A lone A right before a generation verb is only a hint: review, never auto.
+        dm = re.search(r"(?<![A-Za-z0-9])A(生成|合成)", t)
+        if dm:
+            best = Match("weak", f"AI{dm.group(1)}", dm.group(0), 0.5, "dropped_I")
     return best
 
 
