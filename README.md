@@ -1,24 +1,42 @@
 <div align="center">
 
-# 印核
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.jpg">
+  <img src="docs/readme/banner-light.jpg" width="880" alt="印核 · AIGC 作品标识和版权自查工具（界面为真实截图，样图为程序合成的测试卡）">
+</picture>
 
-**AIGC 作品标识和版权自查工具**
+# 印核 · AIGC 作品标识和版权自查工具
 
-SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区墨以文化）
+A local checker for AI-generated images: visible labels, labelled copies, XMP implicit labels read back by an independent process, and source records.<br>
+发布 AI 生成图片前，先在本机查标识、写标识、登记来源 · SAIG 黑客松赛题 #25（T04 文化创意与内容，发单方：江岸区墨以文化）
 
-[![真实接入 SAIG](https://img.shields.io/badge/SAIG-%E7%9C%9F%E5%AE%9E%E6%8E%A5%E5%85%A5-2ea44f)](#真实接入-api-声明)
-![本机模型 PP-OCRv4](https://img.shields.io/badge/%E6%9C%AC%E6%9C%BA%E6%A8%A1%E5%9E%8B-PP--OCRv4-blue)
-![SAIG 模型 qwen4-max](https://img.shields.io/badge/SAIG%20%E6%A8%A1%E5%9E%8B-qwen4--max-blue)
-![测试 后端 428 · E2E 25 通过](https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-%E5%90%8E%E7%AB%AF%20428%20%C2%B7%20E2E%2025%20%E9%80%9A%E8%BF%87-brightgreen)
-![仓库不含密钥](https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E4%B8%8D%E5%90%AB%E5%AF%86%E9%92%A5-lightgrey)
+[![SAIG](https://img.shields.io/badge/SAIG-%E7%9C%9F%E5%AE%9E%E6%8E%A5%E5%85%A5-2ea44f?style=flat-square)](#真实接入-api-声明) ![本机模型](https://img.shields.io/badge/%E6%9C%AC%E6%9C%BA%E6%A8%A1%E5%9E%8B-PP--OCRv4-1d5d9b?style=flat-square) ![SAIG 模型](https://img.shields.io/badge/SAIG%20%E6%A8%A1%E5%9E%8B-qwen4--max-1d5d9b?style=flat-square) [![测试](https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-%E5%90%8E%E7%AB%AF%20428%20%C2%B7%20E2E%2025%20%E9%80%9A%E8%BF%87-brightgreen?style=flat-square)](#测试)
+[![线上演示](https://img.shields.io/badge/%E7%BA%BF%E4%B8%8A%E6%BC%94%E7%A4%BA-saig--25--aigc--check.netlify.app-0f7448?style=flat-square)](https://saig-25-aigc-check.netlify.app) ![Python](https://img.shields.io/badge/Python-%E2%89%A5%203.9-3776ab?style=flat-square&logo=python&logoColor=white) ![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2018-339933?style=flat-square&logo=nodedotjs&logoColor=white) ![仓库](https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E4%B8%8D%E5%90%AB%E5%AF%86%E9%92%A5-lightgrey?style=flat-square)
 
-[在线演示](https://saig-25-aigc-check.netlify.app) · [演示视频](#赛题对应) · [评委页面](https://saig-25-aigc-check.netlify.app/judge) · [快速开始](#快速开始)
+[在线演示](https://saig-25-aigc-check.netlify.app) · [评委页面](https://saig-25-aigc-check.netlify.app/judge) · [演示视频](#赛题对应) · [界面预览](#界面预览) · [快速开始](#快速开始) · [真实接入声明](#真实接入-api-声明)
 
 </div>
 
-<p align="center"><img src="evidence/02-locate-label.png" width="860" alt="印核显式标识定位：本机 OCR 在右下角找到“AI 生成”，显示识别框、400% 放大、位置和置信度"></p>
+> [!IMPORTANT]
+> **评委 3 分钟路线**
+> 1. 打开线上[评委页](https://saig-25-aigc-check.netlify.app/judge)，翻到「盲测 20 图」：机器预测和原图哈希先封存，再打开答案评分，20/20，位置 10/10。这是本地真实运行后导出的冻结成绩。
+> 2. 打开 [01.png 的显式标识定位页](https://saig-25-aigc-check.netlify.app/works/wk_5ea043547c1d7a2d/locate)（也可以在首页列表点 01.png 的「定位标识」），看识别框、400% 放大、识别文本、位置和置信度。
+> 3. 想现场跑一遍（上传新图、补标、写入隐式标识并读回、导出 CSV、SAIG 第二意见），按[快速开始](#快速开始)在本机运行，打开 http://127.0.0.1:5125/judge ，点“开始 5 分钟演示”→“一键加载样本”。
+
+> [!NOTE]
+> - 线上站是静态快照：不连接后端，不调用任何模型（OCR 和 SAIG 都不调用）；上传、写入、导出等操作会提示“演示版不可用，请本地运行”。快照导出时没有配置 SAIG，所以线上 SAIG 显示“未配置”。
+> - 本地运行时，显式标识检测用本机模型 PP-OCRv4，图片不出本机。SAIG qwen4-max 默认关闭，每次勾选“上传到外部服务”和“本次调用计费”后才调用。
+> - 测试图是程序合成的几何测试卡，提供者编码是 `TEST-UNREGISTERED-*` 测试值，登记数据都是演示数据。`docs/design/` 的精修设计图是 AI 生成的视觉参考，不是程序截图。
+
+## 一眼看懂
 
 印核在本机运行，给要发布 AI 生成图片的文化内容团队用。它用本地 OCR 检查图片像素里有没有“AI 生成”类显式标识；确认授权后另存带显式标识的新副本；把隐式标识写进副本的 XMP，再用独立进程读回逐字段比对；最后登记每件作品的素材来源，导出 CSV 并可再导入。另有评委页 `/judge`，可做盲测封存评分、逐题实测和报告导出。
+
+- **解决什么**：发布 AI 生成的图片前，自查画面上有没有显式标识、文件里有没有隐式标识，并登记素材来源。依据是《人工智能生成合成内容标识办法》和 GB 45438-2025。
+- **给谁用**：要发布 AI 生成图片的文化内容团队。
+- **AI 做了什么**：本机模型 PP-OCRv4（RapidOCR + ONNX Runtime）在本机读出图里的文字，找出“AI 生成”类标识并定位到九宫格；可选接入 SAIG qwen4-max，对拿不准的图给视觉第二意见，并写复核说明和来源摘要。SAIG 默认关闭，每次勾选确认后才发送。
+- **最值得看的一处**：评委页的盲测。先封存机器预测和原图哈希，再由隔离的评分逻辑打开答案表：blind-20 机器预测 20/20，位置 10/10。线上能看冻结的成绩和识别框；本地运行后点“开始 5 分钟演示”→“一键加载样本”，可以现场完整跑一遍。
+- **怎么保证可靠**：原图只读、哈希不变；隐式标识写进新副本后，由独立的 ExifTool 进程重新打开逐字段读回（7/7）；待复核和失败都计入分母；没有任何去除或遮挡标识的接口。
 
 > 检测与登记不是法律意见，也不是版权确权；“未检出”不代表非 AI 生成。本工具**不提供**任何去除、遮挡或覆盖已有标识的功能。
 
@@ -29,13 +47,17 @@ SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区
 | 演示视频 | 见下方「赛题对应」 |
 | 评委页面 | 线上 https://saig-25-aigc-check.netlify.app/judge ；本地运行后 http://127.0.0.1:5125/judge ；评委手册 [JUDGE.md](JUDGE.md) |
 
-## 一眼看懂
+## 界面预览
 
-- **解决什么**：发布 AI 生成的图片前，自查画面上有没有显式标识、文件里有没有隐式标识，并登记素材来源。依据是《人工智能生成合成内容标识办法》和 GB 45438-2025。
-- **给谁用**：要发布 AI 生成图片的文化内容团队。
-- **AI 做了什么**：本机模型 PP-OCRv4（RapidOCR + ONNX Runtime）在本机读出图里的文字，找出“AI 生成”类标识并定位到九宫格；可选接入 SAIG qwen4-max，对拿不准的图给视觉第二意见，并写复核说明和来源摘要。SAIG 默认关闭，每次勾选确认后才发送。
-- **最值得看的一处**：评委页的盲测。先封存机器预测和原图哈希，再由隔离的评分逻辑打开答案表：blind-20 机器预测 20/20，位置 10/10。线上能看冻结的成绩和识别框；本地运行后点“开始 5 分钟演示”→“一键加载样本”，可以现场完整跑一遍。
-- **怎么保证可靠**：原图只读、哈希不变；隐式标识写进新副本后，由独立的 ExifTool 进程重新打开逐字段读回（7/7）；待复核和失败都计入分母；没有任何去除或遮挡标识的接口。
+第一张是主卡：左边写这道题做什么、AI 用在哪，右边是本机定位屏（桌面）和线上静态版评委页（手机宽度）的真实截图。后两张是截图拼图：批量检查与盲测评分；授权补标、隐式读回与来源登记。截图里的作品都是程序合成的测试卡。
+
+<p align="center"><img src="docs/readme/preview-25.jpg" width="880" alt="#25 标识自查：本机 OCR 找标识，写入后独立读回"></p>
+
+<p align="center"><img src="docs/readme/preview-25-judge.jpg" width="880" alt="批量检查与盲测评分：评委页先封存、后评分，20/20"></p>
+
+<p align="center"><img src="docs/readme/preview-25-readback.jpg" width="880" alt="授权补标、隐式读回与来源登记：ExifTool 独立读回 7/7"></p>
+
+配图由 [docs/readme/make_art.py](docs/readme/make_art.py) 从 `evidence/` 的截图生成，字体是马善政楷书和思源黑体（不随仓库分发，生成时用 `--fonts` 指定目录）。
 
 ## 真实接入 API 声明
 
@@ -95,7 +117,7 @@ SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区
 
 ## 快速开始
 
-### 环境要求
+### ⅰ. 环境要求
 
 - macOS 或 Linux。
 - Python 3.9+：`scripts/setup.sh` 用 `/usr/bin/python3` 建虚拟环境（测试报告里的版本是 3.9.6）。
@@ -104,7 +126,7 @@ SAIG 黑客松 · 赛题 #25（T04 文化创意与内容，发单方：江岸区
 - Google Chrome：只在端到端测试、证据截图和导出线上静态版时用。
 - 首次安装要联网，用来下载 PyPI、npm 依赖和 ExifTool。之后检测、补标、写入、读回都在本机完成。
 
-### 安装与启动
+### ⅱ. 安装与启动
 
 ```bash
 scripts/setup.sh    # 只需一次
@@ -127,12 +149,12 @@ scripts/start.sh
 
 演示数据不需要预装。在评委页点“开始 5 分钟演示”→“一键加载样本”，会把 `docs/fixtures/blind-20.zip` 和 `authorized.png` 加载到一个隔离的演示空间（`D-XXXXXX`），产品作品库不受影响。现场演示步骤见 [docs/demo-script.md](docs/demo-script.md)。
 
-### 配置
+### ⅲ. 配置模型密钥
 
 后端变量见 `backend/.env.example`，前端变量见 `frontend/.env.example`。两个文件只有变量名和无敏感意义的示例值。要启用 SAIG，在 `backend/.env` 里填 `SAIG_BASE_URL`、`SAIG_API_KEY` 和模型名，然后重启 API。
 
 <details>
-<summary>全部环境变量</summary>
+<summary>全部 35 个环境变量</summary>
 
 | 变量 | 用途 |
 |---|---|
@@ -153,6 +175,9 @@ scripts/start.sh
 | `SAIG_MAX_RETRIES`、`SAIG_MAX_REPAIRS`、`SAIG_MAX_IMAGE_SIDE` | 重试次数、结构化输出修复次数、送出图片的最长边 |
 | `SAIG_KEYCHAIN_SERVICE`、`SAIG_KEYCHAIN_ACCOUNT` | 只给 `scripts/start.sh` 用，从 shell 环境读取：macOS 钥匙串条目的服务名和账户名。两个都设置时才会去钥匙串取密钥，否则跳过 |
 | `VITE_PORT`、`VITE_API_PROXY_TARGET`、`VITE_API_BASE` | 前端端口、开发代理的后端地址、可选的 API 绝对地址 |
+| `API_PORT`、`WEB_PORT` | 只给 `scripts/start.sh` 用：API 和前端端口，默认 8125、5125 |
+
+另有只在测试或构建时用的变量：`SAIG_REAL`（见「测试」）、`VITE_STATIC_DEMO`（见「线上演示版」）、`YINHE_ENV_FILE`、`YINHE_TEST_FAULTS`、`TEST_API_PORT`、`TEST_WEB_PORT`。
 
 </details>
 
@@ -160,7 +185,7 @@ scripts/start.sh
 
 如果 `backend/.env` 和环境变量里都没有 `SAIG_API_KEY`，并且同时设置了 `SAIG_KEYCHAIN_SERVICE` 和 `SAIG_KEYCHAIN_ACCOUNT`，`start.sh` 会静默读取 macOS 钥匙串里对应的一项（见 `scripts/start.sh`）。这两个变量有一个没设置，就跳过钥匙串。读不到就当作未配置，不创建钥匙串项，也不回显。SAIG 未配置时工具照常本地运行。
 
-### 停止与重置
+### ⅳ. 停止与重置
 
 ```bash
 scripts/stop.sh          # 只停 start.sh 启动的进程（按 PID 文件）
@@ -289,18 +314,7 @@ netlify.toml      线上静态版的 SPA 回退与安全响应头
 
 **出错时**：上游 401、403 从不重试；429 按 Retry-After 重试，最多等 8 秒；5xx、超时、网络错误按退避重试。重试次数上限为 `SAIG_MAX_RETRIES`；结构化输出不合格时最多修复 `SAIG_MAX_REPAIRS` 次，仍不合格就放弃（`LLM_SCHEMA_INVALID`），不用任何未校验的内容。本地每分钟上限和并发排队超时分别返回 `LLM_LOCAL_RATE_LIMITED`、`LLM_BUSY`。SAIG 故障只影响第二意见和说明，本地检测、补标、读回、登记不受影响。每次调用都记入 `llm_calls` 表（用途、模型、状态、错误码、耗时、上游与本机 requestId），不存提示词和密钥。完整错误码见 [docs/api/README.md](docs/api/README.md)。
 
-**切换模型**：改 `SAIG_MODEL`（文本）和 `SAIG_VISION_MODEL`（视觉）后重启 API。网关可用模型名用 `GET {SAIG_BASE_URL}/models` 查（不计费），评委页的不计费检查也会显示当前模型是否在列表里。实测时配置的是 qwen4-max（文本与视觉同用）。2026-12-19 用项目自制图（图上写“AI生成 4932”）对每个模型各调用 1 次，以下模型都能读图并准确读出文字：
-
-| 模型 | 耗时 |
-|---|---|
-| qwen4-max | 3393 ms |
-| qwen3.8-max | 2404 ms |
-| qwen3.7-plus | 3326 ms |
-| qwen3.8-flash | 3250 ms |
-| kimi-k3.1-pro | 2215 ms |
-| glm-5.4 | 1639 ms |
-
-`qwen-image*`、`wan*` 是生图模型，不用于本工具。
+**切换模型**：改 `SAIG_MODEL`（文本）和 `SAIG_VISION_MODEL`（视觉）后重启 API。网关可用模型名用 `GET {SAIG_BASE_URL}/models` 查（不计费），评委页的不计费检查也会显示当前模型是否在列表里。实测时配置的是 qwen4-max（文本与视觉同用）。2026-12-19 用项目自制图（图上写“AI生成 4932”）对每个模型各调用 1 次，以下模型都能读图并准确读出文字，耗时依次为：qwen4-max 3393 ms、qwen3.8-max 2404 ms、qwen3.7-plus 3326 ms、qwen3.8-flash 3250 ms、kimi-k3.1-pro 2215 ms、glm-5.4 1639 ms。`qwen-image*`、`wan*` 是生图模型，不用于本工具。
 
 **真实调用证据**：见 [evidence/saig/](evidence/saig/)，都是经浏览器 → 本后端 → SAIG 的真实调用，已脱敏，不含密钥。
 
@@ -409,6 +423,26 @@ Python 虚拟环境共约 250 MB。精确版本见 `backend/requirements.lock` �
 - 已知依赖安全公告暂无兼容修复，见「依赖安全审计」。
 - 线上静态版只能看预置数据，不能上传或写入，也不调用模型。
 - 导师现场新图的正确率不预报；与设计稿的逐屏视觉比对是人工项，见 [docs/acceptance-matrix.md](docs/acceptance-matrix.md)。
+
+### 有意不做
+
+以下几项是刻意不做，不是遗漏：
+
+- **去除、遮挡或覆盖已有标识**：没有这类接口，OpenAPI 里也没有（E2E P01 检查）；已有标识时停止补标和写入。
+- **修改原图**：原图只读，补标和写入只生成新副本；原地改图接口返回 403 `IN_PLACE_FORBIDDEN`。
+- **给出合规结论**：没有接入编码登记系统，提供者编码只用 `TEST-UNREGISTERED-*` 测试值，合规状态恒为“未核验”，不输出“已合规”。
+- **默认把图片发到外部**：SAIG 默认关闭，“未检出”的作品不送审；送出去的只有重新编码的像素，不含文件名、元数据和登记信息。
+- **部署完整版**：API 只绑定 `127.0.0.1`，线上只放不连后端的静态快照。
+
+## 鸣谢
+
+- [马善政毛笔楷书 Ma Shan Zheng](https://github.com/googlefonts/mashanzheng)：本页题图和预览卡标题用字，SIL Open Font License 1.1。
+- [思源黑体 Noto Sans SC](https://github.com/notofonts/noto-cjk)：本页题图和预览卡正文用字，SIL Open Font License 1.1。
+- [rapidocr-onnxruntime](https://pypi.org/project/rapidocr-onnxruntime/) 和它自带的 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv4 模型：本机显式标识识别。
+- [ExifTool](https://exiftool.org/)：独立读回隐式标识。
+- 《人工智能生成合成内容标识办法》和 GB 45438-2025：标识依据，见 [docs/standards.md](docs/standards.md)。
+- SAIG 黑客松提供的大模型接口（qwen4-max）。
+- ONNX Runtime、OpenCV、Pillow、FastAPI、React、Vite、three.js、Playwright 等开源项目，见「依赖与许可」。
 
 ## 附录
 
