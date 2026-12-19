@@ -55,8 +55,12 @@ def write_new_file(path: Path, data: bytes, read_only: bool = True) -> None:
         os.chmod(path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
 
 
+def original_path(workspace_id: str, sha256: str, ext: str) -> Path:
+    return ws_dir(workspace_id) / "originals" / f"{sha256}{ext}"
+
+
 def store_original(workspace_id: str, sha256: str, ext: str, data: bytes) -> Path:
-    path = ws_dir(workspace_id) / "originals" / f"{sha256}{ext}"
+    path = original_path(workspace_id, sha256, ext)
     if not path.exists():
         write_new_file(path, data, read_only=True)
     return path

@@ -49,7 +49,14 @@ test('E04 API timeout surfaces as a timeout message', async ({ page, allowProble
 for (const [w, h] of [[1440, 900], [1280, 800], [390, 844], [375, 812], [320, 640]] as const) {
   test(`R01 ${w}px: no horizontal overflow, navigation and primary actions reachable`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h })
-    for (const path of ['/?space=product', '/archive', '/help', '/judge']) {
+    await page.goto('/?space=product')
+    const wid = await page.evaluate(async () => {
+      const s = JSON.parse(localStorage.getItem('yinhe.session.operator') || '{}')
+      const r = await fetch('/api/v1/works', { headers: { Authorization: `Bearer ${s.token}` } })
+      return (await r.json()).items?.[0]?.id as string | undefined
+    })
+    const detail = wid ? [`/works/${wid}/locate`, `/works/${wid}/label`, `/works/${wid}/readback`] : []
+    for (const path of ['/?space=product', '/archive', '/help', '/judge', '/judge/report', ...detail]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

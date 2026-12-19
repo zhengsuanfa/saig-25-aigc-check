@@ -36,53 +36,67 @@ def ingest(conn, request: Request, p: Principal, batch_id: str, uploads: list[tu
     """Validate and store files, dedupe by SHA-256, enqueue detection. Returns batch item dicts."""
     s = get_settings()
     items = []
-    for pos, (name, data) in enumerate(uploads):
-        item_id = new_id("bi")
-        safe_name = (name or "unnamed").replace("/", "_").replace("\\", "_")[:200]
-        try:
-            info = validate_image(data)
-        except ApiError as exc:
+    created_paths = []  # originals first written by this call
+    try:
+        for pos, (name, data) in enumerate(uploads):
+            item_id = new_id("bi")
+            safe_name = (name or "unnamed").replace("/", "_").replace("\\", "_")[:200]
+            try:
+                info = validate_image(data)
+            except ApiError as exc:
+                conn.execute(
+                    "INSERT INTO batch_items (id, batch_id, work_id, upload_name, outcome, error_code, error_message, position, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (item_id, batch_id, None, safe_name, "rejected", exc.code, exc.message, pos, now_iso()),
+                )
+                items.append({"id": item_id, "uploadName": safe_name, "outcome": "rejected", "errorCode": exc.code, "errorMessage": exc.message, "details": exc.details})
+                continue
+            sha = sha256_bytes(data)
+            existing = one(conn, "SELECT * FROM works WHERE workspace_id=? AND sha256=?", (p.workspace_id, sha))
+            if existing:
+                conn.execute(
+                    "INSERT INTO batch_items (id, batch_id, work_id, upload_name, outcome, position, created_at) VALUES (?,?,?,?,?,?,?)",
+                    (item_id, batch_id, existing["id"], safe_name, "duplicate", pos, now_iso()),
+                )
+                has_det = one(conn, "SELECT id FROM detections WHERE work_id=? LIMIT 1", (existing["id"],))
+                job_id = None
+                if not has_det and not one(conn, "SELECT id FROM jobs WHERE work_id=? AND status IN ('queued','running')", (existing["id"],)):
+                    job_id = jobq.enqueue(conn, p.workspace_id, "detect", existing["id"], batch_id)
+                items.append({"id": item_id, "uploadName": safe_name, "outcome": "duplicate", "workId": existing["id"], "sha256": sha, "jobId": job_id,
+                              "duplicateOf": existing["original_name"]})
+                continue
+            if p.workspace_kind == "demo":
+                n = one(conn, "SELECT COUNT(*) AS n FROM works WHERE workspace_id=?", (p.workspace_id,))["n"]
+                if n >= s.max_works_per_demo:
+                    raise ApiError("QUOTA_EXCEEDED", details={"maxWorksPerDemo": s.max_works_per_demo})
+            try:
+                implicit = meta.scan(data, info.format).as_dict() if info.format in ("png", "jpeg") else {"format": info.format, "supported": False}
+            except ApiError as exc:
+                implicit = {"format": info.format, "error": exc.message}
+            path = storage.original_path(p.workspace_id, sha, EXT[info.format])
+            existed = path.exists()
+            storage.store_original(p.workspace_id, sha, EXT[info.format], data)
+            if not existed:
+                created_paths.append(path)
+            work_id = new_id("wk")
             conn.execute(
-                "INSERT INTO batch_items (id, batch_id, work_id, upload_name, outcome, error_code, error_message, position, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                (item_id, batch_id, None, safe_name, "rejected", exc.code, exc.message, pos, now_iso()),
+                "INSERT INTO works (id, workspace_id, code, original_name, sha256, mime, format, width, height, size_bytes, storage_path, implicit_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (work_id, p.workspace_id, _next_code(conn, p.workspace_id), safe_name, sha, info.mime, info.format, info.width, info.height,
+                 len(data), storage.rel(path), json.dumps(implicit, ensure_ascii=False), now_iso()),
             )
-            items.append({"id": item_id, "uploadName": safe_name, "outcome": "rejected", "errorCode": exc.code, "errorMessage": exc.message, "details": exc.details})
-            continue
-        sha = sha256_bytes(data)
-        existing = one(conn, "SELECT * FROM works WHERE workspace_id=? AND sha256=?", (p.workspace_id, sha))
-        if existing:
             conn.execute(
                 "INSERT INTO batch_items (id, batch_id, work_id, upload_name, outcome, position, created_at) VALUES (?,?,?,?,?,?,?)",
-                (item_id, batch_id, existing["id"], safe_name, "duplicate", pos, now_iso()),
+                (item_id, batch_id, work_id, safe_name, "created", pos, now_iso()),
             )
-            has_det = one(conn, "SELECT id FROM detections WHERE work_id=? LIMIT 1", (existing["id"],))
-            job_id = None
-            if not has_det and not one(conn, "SELECT id FROM jobs WHERE work_id=? AND status IN ('queued','running')", (existing["id"],)):
-                job_id = jobq.enqueue(conn, p.workspace_id, "detect", existing["id"], batch_id)
-            items.append({"id": item_id, "uploadName": safe_name, "outcome": "duplicate", "workId": existing["id"], "sha256": sha, "jobId": job_id,
-                          "duplicateOf": existing["original_name"]})
-            continue
-        if p.workspace_kind == "demo":
-            n = one(conn, "SELECT COUNT(*) AS n FROM works WHERE workspace_id=?", (p.workspace_id,))["n"]
-            if n >= s.max_works_per_demo:
-                raise ApiError("QUOTA_EXCEEDED", details={"maxWorksPerDemo": s.max_works_per_demo})
-        try:
-            implicit = meta.scan(data, info.format).as_dict() if info.format in ("png", "jpeg") else {"format": info.format, "supported": False}
-        except ApiError as exc:
-            implicit = {"format": info.format, "error": exc.message}
-        path = storage.store_original(p.workspace_id, sha, EXT[info.format], data)
-        work_id = new_id("wk")
-        conn.execute(
-            "INSERT INTO works (id, workspace_id, code, original_name, sha256, mime, format, width, height, size_bytes, storage_path, implicit_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (work_id, p.workspace_id, _next_code(conn, p.workspace_id), safe_name, sha, info.mime, info.format, info.width, info.height,
-             len(data), storage.rel(path), json.dumps(implicit, ensure_ascii=False), now_iso()),
-        )
-        conn.execute(
-            "INSERT INTO batch_items (id, batch_id, work_id, upload_name, outcome, position, created_at) VALUES (?,?,?,?,?,?,?)",
-            (item_id, batch_id, work_id, safe_name, "created", pos, now_iso()),
-        )
-        job_id = jobq.enqueue(conn, p.workspace_id, "detect", work_id, batch_id)
-        items.append({"id": item_id, "uploadName": safe_name, "outcome": "created", "workId": work_id, "sha256": sha, "jobId": job_id})
+            job_id = jobq.enqueue(conn, p.workspace_id, "detect", work_id, batch_id)
+            items.append({"id": item_id, "uploadName": safe_name, "outcome": "created", "workId": work_id, "sha256": sha, "jobId": job_id})
+    except BaseException:
+        # the caller's transaction rolls back (e.g. QUOTA_EXCEEDED part-way); remove files no row will point to
+        for pth in created_paths:
+            try:
+                pth.unlink()
+            except OSError:
+                pass
+        raise
     audit(conn, request, p, f"batch.{kind}", "batch", batch_id, {"files": len(uploads), "created": sum(i["outcome"] == "created" for i in items)})
     return items
 

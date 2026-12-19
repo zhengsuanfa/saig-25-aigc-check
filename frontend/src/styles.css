@@ -149,7 +149,7 @@ select.filter { height: 50px; border-radius: 14px; border: 1px solid #d8e2dd; pa
 /* ---------- forms ---------- */
 .form-grid { display: grid; grid-template-columns: 110px 1fr; gap: 14px 16px; align-items: center; }
 .form-grid label, .field-label { color: var(--ink-2); font-size: 17px; }
-.input, .select, textarea.input { width: 100%; border: 1px solid #d6e1db; border-radius: 12px; padding: 10px 14px; font-size: 17px; background: #fff; min-height: 46px; }
+.input, .select, textarea.input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #d6e1db; border-radius: 12px; padding: 10px 14px; font-size: 17px; background: #fff; min-height: 46px; }
 .input:focus, .select:focus { border-color: #4cbf89; outline: none; box-shadow: 0 0 0 3px rgba(47, 191, 125, 0.2); }
 .input[aria-invalid="true"] { border-color: #d24c3f; }
 .checkline { display: flex; gap: 12px; align-items: center; font-size: 17px; }
@@ -235,6 +235,9 @@ select.filter { height: 50px; border-radius: 14px; border: 1px solid #d8e2dd; pa
 .hero .lead { font-size: 18px; color: var(--ink-2); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+/* long URLs / hashes / namespaces must not widen the layout on phones */
+.card, .alert, li, td, p, .muted, .hash, .mono, summary { overflow-wrap: anywhere; }
+.stats-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; }
 .stat { background: var(--mint-50); border-radius: 14px; padding: 14px 16px; }
 .stat .n { font-size: 30px; font-weight: 800; color: var(--green-900); }
 .stat .l { color: var(--ink-2); font-size: 14px; }
@@ -259,7 +262,7 @@ pre.json { white-space: pre-wrap; word-break: break-word; font-family: var(--mon
   .work-name { font-size: 18px; }
 }
 @media (max-width: 1100px) {
-  .split, .split-archive, .hero, .grid-2 { grid-template-columns: 1fr; }
+  .split, .split-archive, .hero, .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .case-cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 900px) {
@@ -302,6 +305,8 @@ pre.json { white-space: pre-wrap; word-break: break-word; font-family: var(--mon
   .script-step { grid-template-columns: 56px 1fr; }
   .script-step > :last-child { grid-column: 1 / -1; }
   .readback-table th, .readback-table td { font-size: 14px; padding: 10px 8px; }
+  /* wide evidence tables scroll inside their card instead of widening the page */
+  .data-table { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 }
 @media (max-width: 360px) {
   .grid-3 { grid-template-columns: 1fr; }

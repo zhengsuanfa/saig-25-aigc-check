@@ -313,7 +313,7 @@ export default function JudgePage() {
           <select className="filter" value={verdictFilter} onChange={(e) => setVerdictFilter(e.target.value)} aria-label="按判定筛选"><option value="">全部判定</option><option value="pass">通过</option><option value="fail">未通过</option><option value="needs_review">待人工</option><option value="blocked">阻塞</option><option value="untested">未测</option></select>
           <button className="btn primary" onClick={runAllCases} disabled={runAll} data-testid="run-all">{runAll ? <Loader2 className="spin" size={18} /> : <Play size={18} />} 批量重测可自动化用例</button>
         </div>
-        <div className="grid-3" style={{ margin: '14px 0', gridTemplateColumns: 'repeat(5, 1fr)' }}>
+        <div className="stats-auto" style={{ margin: '14px 0' }}>
           {Object.entries(summary).map(([k, v]) => <div className="stat" key={k}><div className="n">{v}</div><div className="l"><VerdictBadge verdict={k} /></div></div>)}
         </div>
         <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>每题先通过真实 API 独立执行，再与预期比对；待复核结果不自动判通过。示例结果不是老师打分。</div>

@@ -52,7 +52,8 @@ test('P01-P04 upload validation, dedupe, detection, server-side refusals', async
   expect(sha256(AUTHORIZED)).toBe(before)
 })
 
-test('P05-P07 authorised visible label on a new copy, then implicit label + independent readback', async ({ page }) => {
+test('P05-P07 authorised visible label on a new copy, then implicit label + independent readback', async ({ page, allowProblem }) => {
+  allowProblem(/status of 409|Failed to load resource/) // the deliberate second write below
   await useOperator(page)
   const row = page.locator('[data-testid=work-row][data-name="authorized.png"]')
   await row.getByRole('link', { name: /补标预览/ }).click()
@@ -97,6 +98,19 @@ test('P05-P07 authorised visible label on a new copy, then implicit label + inde
   expect(v.PropagateID).toBe(v.ProduceID)
   expect(sha256(copyPath).startsWith(AUTH_SHA)).toBe(false)
   expect(sha256(AUTHORIZED).startsWith(AUTH_SHA)).toBe(true)
+
+  // writing again onto the copy that already carries the implicit label is refused (one label only, never overwritten)
+  await page.goto(page.url().replace(/\?.*$/, ''))
+  const labelled = page.locator('#m-src option', { hasText: '已含隐式标识' })
+  await expect(labelled).toHaveCount(1)
+  await page.locator('#m-src').selectOption({ label: (await labelled.innerText()).trim() })
+  await page.getByTestId('producer').fill('TEST-UNREGISTERED-E2E')
+  await page.getByTestId('meta-rights').check()
+  await page.getByTestId('meta-basis').fill('二次写入测试')
+  await page.getByTestId('meta-operator').fill('E2E 测试')
+  await page.getByTestId('write-copy').click()
+  await expect(page.getByTestId('toast').last()).toContainText('隐式标识')
+  await expect(page).not.toHaveURL(/artifact=/)
 })
 
 test('P08-P10 the labelled copy is detected from pixels, located, reviewed, and cannot be labelled again', async ({ page }) => {

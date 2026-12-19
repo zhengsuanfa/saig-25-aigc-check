@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Lock, Check, X, RefreshCw, FolderOpen, Download, FileSearch, Loader2, AlertTriangle, ShieldAlert } from 'lucide-react'
-import { api, downloadFile, errText, type Artifact, type Readback, type Work } from '../api'
+import { api, ApiError, downloadFile, errText, type Artifact, type Readback, type Work } from '../api'
 import { AuthedImg, fmtTime, useToast } from '../hooks'
 import { FootNote, PageHeader } from '../components/Shell'
 
@@ -52,6 +52,8 @@ export default function ReadbackPage() {
 
   const artifact = useMemo(() => arts.find((a) => a.id === artifactId) || null, [arts, artifactId])
   const sources = arts.filter((a) => a.kind === 'authorized_copy')
+  // already-written copies are listed too, so the refusal (one implicit label only, never overwritten) can be shown
+  const labelled = arts.filter((a) => a.kind === 'metadata_copy')
 
   const write = async () => {
     if (!rights) { toast('请先确认权利与授权', 'warn'); return }
@@ -64,7 +66,11 @@ export default function ReadbackPage() {
       idem.current = ''
       toast(r.readback.status === 'match' ? '已写入副本，独立读回逐字段一致' : `已写入副本，读回结果：${r.readback.status}`, r.readback.status === 'match' ? 'ok' : 'warn')
       setParams({ artifact: r.artifact.id })
-    } catch (e) { toast(errText(e), 'error') } finally { setBusy(false) }
+    } catch (e) {
+      // a definite server answer ends this attempt; a network error / timeout keeps the key so a retry is replayed safely
+      if (e instanceof ApiError && e.status > 0) idem.current = ''
+      toast(errText(e), 'error')
+    } finally { setBusy(false) }
   }
 
   const reverify = async () => {
@@ -116,6 +122,7 @@ export default function ReadbackPage() {
               <select id="m-src" className="input select" value={srcSel} onChange={(e) => setSrcSel(e.target.value)}>
                 <option value="work">原图 {work.originalName}（另存新副本）</option>
                 {sources.map((a) => <option key={a.id} value={a.id}>补标副本 {a.filename}</option>)}
+                {labelled.map((a) => <option key={a.id} value={a.id}>已含隐式标识 {a.filename}（再次写入会被拒绝）</option>)}
               </select>
               <label htmlFor="m-label">Label</label>
               <select id="m-label" className="input select" value={form.Label} onChange={(e) => setForm({ ...form, Label: e.target.value })}>

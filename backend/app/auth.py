@@ -100,6 +100,8 @@ def require_judge(p: Principal = Depends(require_member)) -> Principal:
 
 
 def require_admin(p: Principal = Depends(current)) -> Principal:
+    if p.role == "public":
+        raise ApiError("UNAUTHENTICATED", "需要管理令牌")
     if p.role != "admin":
         raise ApiError("FORBIDDEN", "需要管理令牌")
     return p
