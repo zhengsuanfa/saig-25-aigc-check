@@ -28,3 +28,7 @@ scripts/video/*
 !scripts/video/q25.mjs
 !scripts/video/package.json
 !scripts/video/package-lock.json
+# 静态演示版（Netlify）：构建产物与导出的快照不进仓库
+frontend/dist-demo/
+frontend/static-demo/out/
+.netlify/

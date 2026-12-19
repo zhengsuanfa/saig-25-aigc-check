@@ -244,6 +244,30 @@ SAIG_MAX_RETRIES  SAIG_MAX_REPAIRS  SAIG_MAX_IMAGE_SIDE  SAIG_QUEUE_WAIT_SECONDS
 - `review-note-browser.json`：复核说明正常生成。规则拦截误删了一句描述图像质量的话；规则已收窄，并把这句真实输出加为回归用例。
 - `test-real-saig.json`、`ping-e2e.json` 与 `ping-e2e.png`：`scripts/test-real.sh` 的付费部分，次数见 [evidence/test-report.md](evidence/test-report.md)。
 
+## 线上静态演示版（Netlify，只读）
+
+线上地址只放**静态演示版**：页面顶部固定横幅“线上为静态演示版：数据为预置演示数据，不调用模型，完整功能需本地运行”。它不连接任何后端或模型，线上不需要也不保存任何密钥。
+
+- 开关：`VITE_STATIC_DEMO=1`（只在构建静态版时设置）。开了以后 `frontend/src/api.ts` 不发任何 API 请求，GET 改读 `/demo/manifest.json` 里的预置快照。上传、写入、复核、补标保存、元数据写入、导出、重测、SAIG 第二意见一律返回“演示版不可用，请本地运行”，不会假装成功。文件选择框不弹出，拖入的文件也被忽略，图片不会离开浏览器。本地默认构建和 `scripts/test-all.sh` 不受影响。
+- 快照来源：`cd frontend && node static-demo/export.mjs`。脚本会起一套隔离的本地栈（临时数据目录、真实 OCR 和 ExifTool、不配置 SAIG），用系统 Chrome 走完评委流程：加载 blind-20、封存、隔离评分、授权补标、隐式标识写入与独立读回、来源登记、批量重测。期间页面发出的成功 GET 都被记录下来；会话令牌不记录。示例图来自仓库自带的公开测试卡 `docs/fixtures`。
+- 构建与检查：
+  - `bash frontend/static-demo/build.sh` 构建到 `frontend/dist-demo`（附 `_redirects` 和 `_headers`；CSP 设为 `connect-src 'self'`）。
+  - `bash frontend/static-demo/scan.sh` 用各 `.env` 的实际值，以及 127.0.0.1、localhost、模型服务域名、常见密钥格式，逐一匹配全部产物，只输出命中数，必须为 0。
+  - `node frontend/static-demo/verify-live.mjs <网址>` 在 1586 和 390 两个宽度下用系统 Chrome 实测，截图存到 `evidence/deploy/`。
+- 部署：只用 Netlify CLI 上传本地已构建好的目录（`netlify deploy --prod --dir frontend/dist-demo --site <站点ID>`），不关联 GitHub、不让 Netlify 构建、不建 Functions、不设环境变量。`dist-demo/`、`static-demo/out/`、`.netlify/` 都不进仓库。
+
+| 线上静态版可以看 | 只有本地运行才可以做 |
+|---|---|
+| 批量检查列表（blind-20 共 20 张的预置检测结果） | 上传新图片、批量检测、单张重试 |
+| 显式标识定位：识别框、局部放大、识别文本、位置、置信度 | 人工确认 / 纠正复核 |
+| 补标预览（只有默认设置这一张预置预览） | 调整补标参数、另存授权副本 |
+| 读回比对表（预置的一次真实写入 + 独立读回：7/7、原图哈希不变） | 写入隐式标识、重新读回 |
+| 作品档案与来源登记（联系方式已脱敏） | 新登记、上传证据、导出 CSV 并再导入 |
+| 评委页：题面、评分表、冻结的盲测成绩（先封存后评分）、用例与最近一次执行结果、可打印报告 | 开演示空间、导入评委新图、封存与评分、单题实测与批量重测、下载报告 |
+| 帮助中心（流程、边界、依据） | SAIG 第二意见、复核说明、来源摘要（计费，需本地配置） |
+
+检测与登记不是法律意见，也不构成版权确权。
+
 ## 设计交接（原材料，保留）
 
 [画框、尺寸与跳转关系 JSON](figma-map.json) 仅包含本题节点。精修设计图在 `docs/design/01.png`–`05.png`（AI 生成的视觉参考，不是程序截图）；真实应用截图另存于 `evidence/`。离线评审页 `docs/index.html` 保留可用，它不是产品。

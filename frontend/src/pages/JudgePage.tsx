@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Play, Download, FileJson, FileSpreadsheet, Printer, RotateCcw, Upload, Lock, Copy, ListChecks, Loader2, ShieldCheck, AlertTriangle, ExternalLink, PackageOpen } from 'lucide-react'
-import { api, apiBlob, downloadFile, ensureSession, errText, saveSession, setActiveRole, storedSession, type Batch, type SessionInfo, type Work } from '../api'
+import { STATIC_DEMO, api, apiBlob, downloadFile, ensureSession, errText, saveSession, setActiveRole, storedSession, type Batch, type SessionInfo, type Work } from '../api'
 import { fmtBytes, fmtTime, usePoll, useToast } from '../hooks'
 import { VerdictBadge } from '../components/Status'
 import { ConsentDialog, SaigJudgeCard } from '../components/Saig'
@@ -225,6 +225,7 @@ export default function JudgePage() {
             <div className="alert error" style={{ marginTop: 12 }}><ShieldCheck size={20} /><span className="grow"><b>红线：</b>{ov?.redLines?.[0]}</span></div>
           </div>
           <div className="card" data-testid="status-panel">
+            {STATIC_DEMO && <div className="alert warn" style={{ marginBottom: 10 }} data-testid="static-status-note">静态演示版：下列状态是导出预置数据时本地服务的快照，线上不连接任何后端或模型。</div>}
             <h3 style={{ marginTop: 0 }}>当前 API / 模型 / 数据库状态</h3>
             {ov && (
               <table className="data-table"><tbody>

@@ -340,3 +340,6 @@ pre.json { white-space: pre-wrap; word-break: break-word; font-family: var(--mon
 .fx-static-scan { box-shadow: inset 0 0 0 2px rgba(26, 158, 107, 0.45); border-radius: inherit; }
 .fx-static-flow { top: 50%; bottom: auto; height: 3px; transform: translateY(-50%); background: repeating-linear-gradient(90deg, #1a9e6b 0 6px, transparent 6px 14px); }
 @media print { .fx-layer { display: none; } }
+
+/* static demo build only (VITE_STATIC_DEMO=1) */
+.static-demo-banner { position: sticky; top: 0; z-index: 1000; padding: 8px 16px; background: #fff4d6; border-bottom: 1px solid #f0d58a; color: #6b4e00; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.5; }

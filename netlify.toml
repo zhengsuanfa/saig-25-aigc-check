@@ -1,0 +1,17 @@
+# Public static demo only (frontend/dist-demo, built locally with VITE_STATIC_DEMO=1 and uploaded by the Netlify CLI).
+# No Netlify build, no functions, no environment variables: the static demo never talks to a backend or a model.
+[build]
+  publish = "frontend/dist-demo"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"

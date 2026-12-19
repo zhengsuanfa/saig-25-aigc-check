@@ -5,6 +5,33 @@ export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.r
 const PREFIX = `${API_BASE}/api/v1`
 const DEFAULT_TIMEOUT_MS = 30_000
 
+/** Static demo build (VITE_STATIC_DEMO=1, used only for the public Netlify copy): no backend at all.
+ *  GET requests are answered from snapshots exported from a real local run (/demo/manifest.json);
+ *  every write, upload or model call is refused with an explicit "run it locally" error, never faked. */
+export const STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === '1'
+export const STATIC_DEMO_NOTICE = '线上为静态演示版：数据为预置演示数据，不调用模型，完整功能需本地运行（见 README）'
+const STATIC_UNAVAILABLE = '演示版不可用：线上静态演示版不接收上传、不写入、不调用模型，请本地运行（见 README）'
+/** POSTs that only render a preview (no write) and were captured with their exact request body. */
+const STATIC_REPLAYABLE_POST = ['/authorized-copies/preview']
+interface StaticEntry { file: string; status: number; headers: Record<string, string> }
+let staticManifest: Promise<{ generatedAt: string; sourceCommit: string; entries: Record<string, StaticEntry> }> | null = null
+export function staticKey(method: string, path: string, body?: string) {
+  // FNV-1a over the request body, so a replayable preview POST matches only the exact captured request
+  let h = 0x811c9dc5
+  for (const ch of body || '') { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0 }
+  return `${method} ${path}${body ? ` #${h.toString(16)}` : ''}`
+}
+async function staticRequest(path: string, method: string, body: string | undefined): Promise<Response> {
+  const replayable = method === 'POST' && STATIC_REPLAYABLE_POST.some((p) => path.startsWith(p))
+  if (method !== 'GET' && !replayable) throw new ApiError('STATIC_DEMO', STATIC_UNAVAILABLE, 403)
+  staticManifest ??= fetch('/demo/manifest.json').then((r) => r.json())
+  const m = await staticManifest
+  const e = m.entries[staticKey(method, path, replayable ? body : undefined)]
+  if (!e) throw new ApiError('STATIC_DEMO', replayable ? '演示版只预置了默认设置的补标预览；调整位置、字号等请本地运行（见 README）' : '静态演示版没有预置这项数据，完整功能请本地运行（见 README）', 404)
+  const r = await fetch('/demo/' + e.file)
+  return new Response(await r.blob(), { status: e.status, headers: e.headers })
+}
+
 export type Role = 'operator' | 'judge'
 
 export class ApiError extends Error {
@@ -33,6 +60,7 @@ export interface SessionInfo {
 }
 
 export function storedSession(role: Role): SessionInfo | null {
+  if (STATIC_DEMO) return { token: 'static-demo', role, workspaceId: 'static-demo', workspaceName: role === 'judge' ? '评委演示（预置数据）' : '静态演示（预置数据）', workspaceKind: role === 'judge' ? 'demo' : 'operator', demoCode: role === 'judge' ? 'STATIC' : null }
   try {
     const raw = localStorage.getItem(KEY(role))
     return raw ? (JSON.parse(raw) as SessionInfo) : null
@@ -88,6 +116,7 @@ async function request(path: string, opts: ReqOpts = {}): Promise<Response> {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(opts.body)
   }
+  if (STATIC_DEMO) return staticRequest(path, opts.method || (body ? 'POST' : 'GET'), typeof body === 'string' ? body : undefined)
   const ctrl = new AbortController()
   const timeout = setTimeout(() => ctrl.abort(new DOMException('timeout', 'TimeoutError')), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS)
   const onAbort = () => ctrl.abort(opts.signal?.reason)
@@ -143,6 +172,7 @@ export async function downloadFile(path: string, fallbackName: string, role?: Ro
 }
 
 export async function ensureSession(role: Role, name?: string): Promise<SessionInfo> {
+  if (STATIC_DEMO) return storedSession(role)!
   const existing = storedSession(role)
   if (existing) {
     try {
