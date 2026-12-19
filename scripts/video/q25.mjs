@@ -352,7 +352,7 @@ try {
   const rb = wr.readback;
   must(rb && rb.status === 'match', `服务端读回状态 ${rb && rb.status}（ExifTool 独立进程）`);
   must(Array.isArray(rb.rows) && rb.rows.length === 7 && rb.rows.every((x) => x.status === 'match'), `7 个字段逐项一致（${rb.rows && rb.rows.length} 行）`);
-  must(rb.preserved && rb.preserved.originalUnchanged === true && rb.preserved.originalSha256 === rb.preserved.originalSha256Now, '原图哈希写入前后相同');
+  must(rb.checks && rb.checks.originalUnchanged === true && rb.checks.originalSha256 === rb.checks.originalSha256Now, '原图哈希写入前后相同（读回 checks.originalUnchanged）');
   must(/7\/7/.test(await R.getByTestId('match-summary').innerText()) && await R.getByTestId('readback-row').count() === 7, '页面显示 7/7，读回表 7 行');
   const s8 = st.say(N.r3b);
   await R.getByTestId('match-summary').scrollIntoViewIfNeeded();
