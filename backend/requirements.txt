@@ -1,0 +1,8 @@
+# Top-level runtime + test dependencies (exact pins in requirements.lock)
+fastapi==0.128.8
+uvicorn[standard]==0.39.0
+python-multipart==0.0.20
+pillow==11.3.0
+rapidocr-onnxruntime==1.4.4
+httpx==0.28.1
+pytest==8.4.2
