@@ -54,6 +54,14 @@ for (const width of [1586, 390]) {
   await page.getByTestId('write-copy').waitFor({ timeout: 30000 });
   check(await page.getByTestId('static-demo-banner').isVisible(), `${width}px 读回比对页：横幅可见`);
   await shot('readback');
+  // the frozen independent readback of the real write (artifact id taken from the snapshot manifest)
+  const manifest = await (await fetch(SITE + '/demo/manifest.json')).json();
+  const art = Object.keys(manifest.entries).map((k) => (k.match(/^GET \/metadata\/readbacks\?artifactId=(art_[0-9a-f]+)/) || [])[1]).find(Boolean);
+  await page.goto(new URL(page.url()).pathname.replace(/^/, SITE) + `?artifact=${art}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('match-summary').waitFor({ timeout: 30000 });
+  check(/7\/7/.test(await page.getByTestId('match-summary').innerText()) && await page.getByTestId('readback-row').count() === 7, `${width}px 读回比对表：预置的独立读回 7/7（7 行）`);
+  await page.getByTestId('match-summary').scrollIntoViewIfNeeded();
+  await shot('readback-table');
   await visit('/archive', 'archive', () => page.getByTestId('archive-item').first().waitFor({ timeout: 30000 }));
   await visit('/help', 'help', () => page.getByRole('heading', { name: '边界' }).waitFor({ timeout: 30000 }));
   check(errors.length === 0, `${width}px 控制台 0 报错${errors.length ? '：' + errors.slice(0, 3).join(' | ') : ''}`);

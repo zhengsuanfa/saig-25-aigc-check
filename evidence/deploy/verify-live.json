@@ -1,0 +1,118 @@
+{
+  "site": "https://saig-25-aigc-check.netlify.app",
+  "at": "2026-12-19T08:34:23.375Z",
+  "results": [
+    {
+      "ok": true,
+      "what": "1586px batch: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px 批量检查：20 张预置作品"
+    },
+    {
+      "ok": true,
+      "what": "1586px locate: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px 显式标识定位：识别框可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px judge: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px 评委页：冻结的盲测成绩 20/20"
+    },
+    {
+      "ok": true,
+      "what": "1586px 评委页：状态面板注明是导出时的快照"
+    },
+    {
+      "ok": true,
+      "what": "1586px 写操作（批量重测）被明确拒绝：提示“演示版不可用”"
+    },
+    {
+      "ok": true,
+      "what": "1586px 读回比对页：横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px 读回比对表：预置的独立读回 7/7（7 行）"
+    },
+    {
+      "ok": true,
+      "what": "1586px archive: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px help: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "1586px 控制台 0 报错"
+    },
+    {
+      "ok": true,
+      "what": "1586px 只请求本站（无 127.0.0.1 / localhost / 模型服务）"
+    },
+    {
+      "ok": true,
+      "what": "390px batch: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "390px 批量检查：20 张预置作品"
+    },
+    {
+      "ok": true,
+      "what": "390px locate: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "390px 显式标识定位：识别框可见"
+    },
+    {
+      "ok": true,
+      "what": "390px judge: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "390px 评委页：冻结的盲测成绩 20/20"
+    },
+    {
+      "ok": true,
+      "what": "390px 评委页：状态面板注明是导出时的快照"
+    },
+    {
+      "ok": true,
+      "what": "390px 写操作（批量重测）被明确拒绝：提示“演示版不可用”"
+    },
+    {
+      "ok": true,
+      "what": "390px 读回比对页：横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "390px 读回比对表：预置的独立读回 7/7（7 行）"
+    },
+    {
+      "ok": true,
+      "what": "390px archive: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "390px help: 静态演示横幅可见"
+    },
+    {
+      "ok": true,
+      "what": "390px 控制台 0 报错"
+    },
+    {
+      "ok": true,
+      "what": "390px 只请求本站（无 127.0.0.1 / localhost / 模型服务）"
+    }
+  ]
+}
