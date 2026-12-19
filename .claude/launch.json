@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "yinhe-api", "runtimeExecutable": "backend/.venv/bin/python", "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8125"], "port": 8125 },
+    { "name": "yinhe-web", "runtimeExecutable": "bash", "runtimeArgs": ["-c", "cd frontend && PATH=$HOME/.local/node/bin:$PATH npx vite --host 127.0.0.1 --port 5125 --strictPort"], "port": 5125 }
+  ]
+}
