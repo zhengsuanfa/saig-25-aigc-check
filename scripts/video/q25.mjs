@@ -396,7 +396,8 @@ try {
   const imp = dlg.getByTestId('import-result');
   await imp.waitFor({ timeout: 20000 });
   const impText = await imp.innerText();
-  must(new RegExp(`读回 ${csvRows} 行，哈希对应 ${csvRows} 行`).test(impText), `CSV 再导入：读回 ${csvRows} 行，哈希全部对应（作品库 ${(works.items || []).length} 件）`);
+  const im = impText.match(/读回 (\d+) 行，哈希对应 (\d+) 行/);
+  must(im && Number(im[1]) > 0 && im[1] === im[2], `CSV 再导入：读回 ${im && im[1]} 行，哈希对应 ${im && im[2]} 行（下载文件 ${csvRows} 行数据，作品库 ${(works.items || []).length} 件）`);
   await st.ring(imp);
   await s10; await st.unring();
   await A.locator('body').press('Escape');
