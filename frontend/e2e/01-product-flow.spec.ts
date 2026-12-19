@@ -72,6 +72,9 @@ test('P05-P07 authorised visible label on a new copy, then implicit label + inde
   await expect(page).toHaveURL(/\/readback\?source=art_/)
 
   await page.getByTestId('producer').fill('TEST-UNREGISTERED-E2E')
+  // before writing, the form says the propagation elements will be the producer's (GB 45438-2025 Annex E note 1)
+  await expect(page.getByTestId('propagation-note')).toContainText('将同时写为传播方')
+  await expect(page.getByTestId('propagation-note')).toContainText('ContentPropagator = TEST-UNREGISTERED-E2E')
   await page.getByTestId('meta-rights').check()
   await page.getByTestId('meta-basis').fill('项目自制测试卡')
   await page.getByTestId('meta-operator').fill('E2E 测试')
@@ -79,6 +82,9 @@ test('P05-P07 authorised visible label on a new copy, then implicit label + inde
   await expect(page).toHaveURL(/artifact=art_/)
   await expect(page.getByTestId('match-summary')).toContainText('7/7')
   await expect(page.getByTestId('readback-row')).toHaveCount(7)
+  await expect(page.getByTestId('readback-row').filter({ hasText: 'ContentPropagator' }).getByTestId('filled-note')).toContainText('取自 ContentProducer')
+  await expect(page.getByTestId('readback-row').filter({ hasText: 'PropagateID' }).getByTestId('filled-note')).toContainText('取自 ProduceID')
+  await expect(page.getByTestId('filled-note')).toHaveCount(2)
   await expect(page.getByTestId('original-unchanged')).toBeVisible()
 
   const dl = page.waitForEvent('download')

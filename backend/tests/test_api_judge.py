@@ -193,6 +193,29 @@ def test_small_blind_run_machine_vs_human_with_uploaded_key(judge):
     assert_error(bad, 422, "VALIDATION_ERROR")
 
 
+def test_uploaded_key_with_hand_written_locations_is_normalized(judge):
+    """A teacher's key says "居中" / "左上角" while the detector reports "中央" / "左上": same place, scored as such."""
+    from testkit import canvas, draw_label, png_bytes
+    im = canvas(seed=740)
+    draw_label(im, "AI生成", "中央", size=40)
+    centre = png_bytes(im)
+    corner = labelled_png(seed=741, text="AI生成", corner="左上")
+    files = [("files", ("P1.png", centre, "image/png")), ("files", ("P2.png", corner, "image/png"))]
+    imp = judge.post("/judge/blind/import", files=files, data={"name": "位置写法"})
+    assert imp.status_code == 201, imp.text
+    drain()
+    seal = judge.post(f"/judge/blind/{imp.json()['id']}/seal").json()
+    locs = {i["uploadName"]: i["machine"]["location"] for i in seal["payload"]["items"]}
+    assert locs == {"P1.png": "中央", "P2.png": "左上"}          # the sealed prediction itself is untouched
+    key = ("id,visible,expectedLocation,sha256\n"
+           f"P1.png,1,居中,{sha(centre)}\nP2.png,1,左上角,{sha(corner)}\n").encode("utf-8")
+    rep = judge.post(f"/judge/seals/{seal['id']}/score", files={"answer": ("teacher.csv", key, "text/csv")}).json()["report"]
+    m = rep["machine"]
+    assert m["counts"]["TP"] == 2 and (m["locationChecked"], m["locationCorrect"]) == (2, 2)
+    assert {r["truthLocation"]: r["truthLocationNormalized"] for r in m["rows"]} == {"居中": "中央", "左上角": "左上"}
+    assert "居中" in m["locationRule"]
+
+
 def test_blind_import_validation_and_non_blind_seal(judge):
     assert_error(judge.post("/judge/blind/import", files=[("files", ("empty.zip", _empty_zip(), "application/zip"))]), 422, "VALIDATION_ERROR")
     up = judge.upload_ok("normal.png", plain_png(730))

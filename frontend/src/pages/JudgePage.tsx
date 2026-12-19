@@ -381,18 +381,19 @@ function ScoreView({ score }: { score: Any }) {
         {['TP', 'TN', 'FP', 'FN'].map((k) => <span key={k} className="badge sm blue">{k} {m.counts[k]}</span>)}
         <span className="muted">正样本 {m.positives} · 负样本 {m.negatives}</span>
         <span className={`badge sm ${m.threshold.meetsBrief ? 'green' : 'red'}`}>{m.threshold.meetsBrief ? '达到题面 ≥18/20 底线' : '未达题面 18/20'}</span>
-        {m.correct === m.denominator && <span className="badge sm green">20/20</span>}
+        {m.correct === m.denominator && <span className="badge sm green">全部正确 {m.correct}/{m.denominator}</span>}
       </div>
     </div>
   )
   return (
     <div className="col" style={{ marginTop: 14 }} data-testid="score-view">
       <div className="muted">答案来源 {score.answerSource} · 答案 SHA-256 {score.answerSha256.slice(0, 16)}… · 封存 {r.sealSha256.slice(0, 16)}… · {r.note}</div>
+      {r.machine.locationRule && <div className="muted" data-testid="location-rule">{r.machine.locationRule}</div>}
       <div className="grid-2"><Block m={r.machine} title="机器预测（封存，人工纠正前）" /><Block m={r.human} title="人工纠正后（封存前完成的复核）" /></div>
       <table className="data-table"><thead><tr><th>答案</th><th>文件</th><th>真值</th><th>机器</th><th>判定</th><th>人工后</th><th>判定</th></tr></thead>
         <tbody>{r.machine.rows.map((row: Any, i: number) => {
           const h = r.human.rows[i]
-          return <tr key={row.sha256}><td>{row.answerId}</td><td>{row.uploadName || '—'}</td><td>{row.truthVisible ? `有 · ${row.truthLocation}` : '无'}</td>
+          return <tr key={row.sha256}><td>{row.answerId}</td><td>{row.uploadName || '—'}</td><td>{row.truthVisible ? `有 · ${row.truthLocation || '—'}` : '无'}{row.truthVisible && row.truthLocationNormalized && row.truthLocationNormalized !== row.truthLocation ? <span className="muted">（按“{row.truthLocationNormalized}”比对）</span> : null}</td>
             <td>{predText({ prediction: row.prediction, location: row.predictedLocation })}</td><td><span className={`badge sm ${row.correct ? 'green' : 'red'}`}>{row.verdict}</span></td>
             <td>{predText({ prediction: h.prediction, location: h.predictedLocation })}</td><td><span className={`badge sm ${h.correct ? 'green' : 'red'}`}>{h.verdict}</span></td></tr>
         })}</tbody></table>

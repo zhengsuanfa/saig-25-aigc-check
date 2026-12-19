@@ -36,6 +36,25 @@ def test_propagator_defaults_to_producer_on_first_write():
 def test_explicit_propagator_is_kept():
     f = aigc.build_fields({**GOOD, "ContentPropagator": "PLATFORM-X", "PropagateID": "PX-9"})
     assert (f["ContentPropagator"], f["PropagateID"]) == ("PLATFORM-X", "PX-9")
+    assert aigc.propagation_fill({**GOOD, "ContentPropagator": "PLATFORM-X", "PropagateID": "PX-9"}) == []
+    assert aigc.propagation_mismatch(f) == ["ContentPropagator", "PropagateID"]
+
+
+def test_propagation_fill_reports_what_was_copied_and_the_clause():
+    fill = aigc.propagation_fill(GOOD)
+    assert [(x["field"], x["from"], x["value"]) for x in fill] == [
+        ("ContentPropagator", "ContentProducer", GOOD["ContentProducer"]), ("PropagateID", "ProduceID", GOOD["ProduceID"])]
+    assert aigc.FIRST_WRITE_BASIS.startswith("GB 45438-2025 附录 E b) 注1：生成合成服务提供者")
+    assert "内容传播服务提供者要素与生成合成服务提供者要素一致" in aigc.FIRST_WRITE_BASIS
+    assert "内容传播编号要素与内容制作编号要素一致" in aigc.FIRST_WRITE_BASIS
+    # only the empty one is filled; an equal explicit value is not a mismatch
+    one = aigc.propagation_fill({**GOOD, "PropagateID": "OWN-1"})
+    assert [x["field"] for x in one] == ["ContentPropagator"]
+    assert aigc.propagation_mismatch(aigc.build_fields({**GOOD, "ContentPropagator": GOOD["ContentProducer"]})) == []
+    # an empty producer stays empty (nothing is invented) and is then reported as a missing required element
+    blank = aigc.build_fields({**GOOD, "ContentProducer": ""})
+    assert blank["ContentPropagator"] == ""
+    assert {p["field"] for p in aigc.validate_fields(blank)} >= {"ContentProducer", "ContentPropagator"}
 
 
 def test_valid_fields_have_no_problems():

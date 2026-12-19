@@ -71,8 +71,10 @@ class WriteIn(BaseModel):
     ContentProducer: str = Field(min_length=1, max_length=256)
     ProduceID: str = Field(min_length=1, max_length=256)
     ReservedCode1: str = Field(default="", max_length=256)
-    ContentPropagator: str = Field(default="", max_length=256)
-    PropagateID: str = Field(default="", max_length=256)
+    ContentPropagator: str = Field(default="", max_length=256,
+                                   description="留空时取 ContentProducer 的值（GB 45438-2025 附录 E b) 注1：生成方首次写入时传播方要素与生成方要素一致）；响应 propagationFilled 列出被填入的字段")
+    PropagateID: str = Field(default="", max_length=256,
+                             description="留空时取 ProduceID 的值（同上，附录 E b) 注1）")
     ReservedCode2: str = Field(default="", max_length=256)
     copyName: Optional[str] = Field(default=None, max_length=120)
     rightsConfirmed: bool = False
@@ -80,12 +82,18 @@ class WriteIn(BaseModel):
     operator: str = Field(default="", max_length=40)
 
 
-def _compliance(fields: dict[str, str]) -> dict:
+def _compliance(fields: dict[str, str], filled: list[dict] | None = None) -> dict:
     code_state = aigc.provider_code_status(fields["ContentProducer"])
     reasons = ["未接入服务提供者真实凭据或编码登记系统，ContentProducer 为使用者自填，未核验",
                "测试/演示写入，不构成合规结论"]
     if code_state == "not_a_registered_code_format":
         reasons.insert(0, "ContentProducer 不符合 TC260-PG-20252A 服务提供者编码结构（27 位，二手资料）")
+    if filled:
+        reasons.append("、".join(f["field"] for f in filled) + " 留空，按附录 E b) 注1（生成方首次写入时传播方要素与生成方一致）取自 "
+                       + "、".join(f["from"] for f in filled) + "，不是另行核实的传播方")
+    mismatch = aigc.propagation_mismatch(fields)
+    if mismatch:
+        reasons.append("、".join(mismatch) + " 与生成方要素不同：附录 E b) 注1 写明生成方首次写入时两者一致，请确认写入方身份（本工具只做首次写入）")
     return {"status": "unverified", "providerCodeStructure": code_state, "reasons": reasons}
 
 
@@ -160,6 +168,7 @@ def write_copy(body: WriteIn, request: Request, p: Principal = Depends(require_m
     if not body.authorizationBasis.strip() or not body.operator.strip():
         raise ApiError("VALIDATION_ERROR", "需填写授权依据和操作人", details={"fields": ["authorizationBasis", "operator"]})
     fields = aigc.build_fields(body.model_dump())
+    filled = aigc.propagation_fill(body.model_dump())
     problems = aigc.validate_fields(fields)
     if problems:
         raise ApiError("VALIDATION_ERROR", "隐式标识字段不符合附录 E 要求", details={"problems": problems})
@@ -179,7 +188,7 @@ def write_copy(body: WriteIn, request: Request, p: Principal = Depends(require_m
         params = {"fields": fields, "carrier": info["carrier"], "mergedIntoExistingXmp": info["mergedIntoExistingXmp"],
                   "serialized": info["value"], "namespace": aigc.NS_URI, "prefix": aigc.NS_PREFIX, "property": aigc.PROPERTY,
                   "sourceStoragePath": relpath, "sourceKind": "artifact" if src_art else "work",
-                  "originalSha256Before": orig_before, "compliance": _compliance(fields)}
+                  "originalSha256Before": orig_before, "propagationFilled": filled, "compliance": _compliance(fields, filled)}
         auth_json = {"rightsConfirmed": True, "basis": body.authorizationBasis.strip(), "operator": body.operator.strip(), "confirmedAt": now_iso()}
         with tx(conn):
             conn.execute(
@@ -190,7 +199,7 @@ def write_copy(body: WriteIn, request: Request, p: Principal = Depends(require_m
             audit(conn, request, p, "metadata.write_copy", "artifact", art_id, {"work": w["id"], "fields": list(fields)})
         a = one(conn, "SELECT * FROM artifacts WHERE id=?", (art_id,))
         rb = run_verify(conn, request, p, a, w)
-        return 201, {"artifact": artifact_out(a), "readback": rb, "compliance": params["compliance"]}
+        return 201, {"artifact": artifact_out(a), "readback": rb, "propagationFilled": filled, "compliance": params["compliance"]}
 
     return idempotent(conn, request, p, "POST /metadata/write-copy", digest(body.model_dump_json()), do)
 

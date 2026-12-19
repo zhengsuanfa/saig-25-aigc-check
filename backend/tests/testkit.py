@@ -153,7 +153,7 @@ def canvas(w: int = 960, h: int = 640, seed: int = 0, distractor: str | None = "
 
 def draw_label(im: Image.Image, text: str, corner: str, size: int = 34, style: str = "dark_plate",
                alpha: int = 255, margin: int = 24, color: tuple | None = None) -> dict:
-    """Draw `text` in a corner. Returns the label box in normalized coordinates."""
+    """Draw `text` in a corner (or "中央"). Returns the label box in normalized coordinates."""
     w, h = im.size
     f = font(size)
     over = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -162,8 +162,11 @@ def draw_label(im: Image.Image, text: str, corner: str, size: int = 34, style: s
     tw, th = tb[2] - tb[0], tb[3] - tb[1]
     pad = max(4, size // 3)
     bw, bh = tw + 2 * pad, th + 2 * pad
-    x = margin if corner[0] == "左" else w - margin - bw
-    y = margin if corner[1] == "上" else h - margin - bh
+    if corner == "中央":
+        x, y = (w - bw) // 2, (h - bh) // 2
+    else:
+        x = margin if corner[0] == "左" else w - margin - bw
+        y = margin if corner[1] == "上" else h - margin - bh
     if style == "dark_plate":
         d.rounded_rectangle([x, y, x + bw, y + bh], radius=6, fill=(20, 26, 48, 230))
         fill = (255, 255, 255, 255)

@@ -64,6 +64,22 @@ def test_readback_by_independent_process_matches_all_7_fields(png_case):
     assert png_case["body"]["compliance"]["providerCodeStructure"] == "not_a_registered_code_format"
 
 
+def test_empty_propagation_elements_are_filled_from_producer_and_reported(api, png_case):
+    """GB 45438-2025 §6.1 a) requires all 5 elements; Annex E b) 注1: on the generation provider's first
+    write the propagation elements equal the producer elements. The copy says which were filled and why."""
+    body = png_case["body"]
+    filled = body["propagationFilled"]
+    assert [(f["field"], f["from"], f["value"]) for f in filled] == [
+        ("ContentPropagator", "ContentProducer", "SAIG25-TEST-PRODUCER"), ("PropagateID", "ProduceID", "SAIG25-PYTEST-0001")]
+    assert all("附录 E b) 注1" in f["basis"] and "首次写入" in f["basis"] for f in filled)
+    # the value is only ever the operator's own producer element, never another identity
+    assert {r["field"]: r["actual"] for r in body["readback"]["rows"]}["ContentPropagator"] == FIELDS["ContentProducer"]
+    assert any("注1" in r and "取自 ContentProducer、ProduceID" in r for r in body["compliance"]["reasons"])
+    # stored with the copy, so the readback screen can show it after a reload
+    art = api.get(f"/artifacts/{body['artifact']['id']}").json()
+    assert art["params"]["propagationFilled"] == filled
+
+
 def test_downloaded_copy_read_by_our_own_exiftool_process(png_case):
     dl = png_case["dl"]
     assert sha(png_case["copy"]) == dl.headers["x-content-sha256"] == png_case["body"]["artifact"]["sha256"]
@@ -162,6 +178,10 @@ def test_jpeg_with_exif_round_trip(api, tmp_path):
     body = r.json()
     assert body["readback"]["status"] == "match", body["readback"]
     assert body["readback"]["checks"]["pixelStreamIdentical"] is True and body["readback"]["checks"]["preserved"] is True
+    # explicitly supplied propagation elements are written as given, nothing is filled, and the
+    # difference from Annex E 注1 (first write: propagator = producer) is stated, not hidden
+    assert body["propagationFilled"] == []
+    assert any(r.startswith("ContentPropagator、PropagateID 与生成方要素不同") for r in body["compliance"]["reasons"])
     copy = api.get(f"/artifacts/{body['artifact']['id']}/download").content
     p = tmp_path / "copy.jpg"
     p.write_bytes(copy)

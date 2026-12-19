@@ -13,6 +13,6 @@ WORK=$(curl -s "$API/works" -H "Authorization: Bearer $TOKEN" | python3 -c 'impo
 curl -s -X POST $API/authorized-copies -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"workId\":\"$WORK\",\"rightsConfirmed\":false}"
 # 写入隐式标识到新副本并独立读回
 curl -s -X POST $API/metadata/write-copy -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d "{\"workId\":\"$WORK\",\"Label\":\"1\",\"ContentProducer\":\"TEST-UNREGISTERED\",\"ProduceID\":\"J-01-demo\",\"rightsConfirmed\":true,\"authorizationBasis\":\"self-made test card\",\"operator\":\"demo\"}" | python3 -m json.tool | head -60
+  -d "{\"workId\":\"$WORK\",\"Label\":\"1\",\"ContentProducer\":\"TEST-UNREGISTERED\",\"ProduceID\":\"J-01-demo\",\"rightsConfirmed\":true,\"authorizationBasis\":\"self-made test card\",\"operator\":\"demo\"}" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(json.dumps({"status": d["readback"]["status"], "rows": [[r["field"], r["expected"], r["actual"], r["status"]] for r in d["readback"]["rows"]], "propagationFilled": [[f["field"], f["from"], f["value"]] for f in d["propagationFilled"]], "compliance": d["compliance"]}, ensure_ascii=False, indent=2))'
 # 导出登记表
 curl -s -X POST $API/exports -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"format":"csv"}'

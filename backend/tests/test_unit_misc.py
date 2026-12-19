@@ -154,6 +154,47 @@ def test_scorer_counts_pending_and_failed_in_denominator():
     assert h["counts"]["FP"] == 0 and h["counts"]["TN"] == 1 and h["correct"] == 3
 
 
+@pytest.mark.parametrize("written,canonical", [
+    # centre, as a teacher may write it by hand
+    ("居中", "中央"), ("中间", "中央"), ("正中", "中央"), ("中心", "中央"), ("正中间", "中央"), ("画面中央", "中央"),
+    ("center", "中央"), ("Centre", "中央"), ("middle", "中央"), ("Middle Center", "中央"), ("C", "中央"),
+    # corners
+    ("左上角", "左上"), ("左上方", "左上"), ("上左", "左上"), ("top-left", "左上"), ("Top Left", "左上"),
+    ("upper_left", "左上"), ("TL", "左上"), ("left top corner", "左上"),
+    ("右上角", "右上"), ("top-right", "右上"), ("右下角", "右下"), ("bottom right", "右下"), ("BR", "右下"),
+    ("左下角", "左下"), ("Bottom-Left", "左下"), ("lower left", "左下"),
+    # edges
+    ("顶部居中", "上中"), ("中上", "上中"), ("top center", "上中"), ("底部居中", "下中"), ("bottom-middle", "下中"),
+    ("左侧居中", "左中"), ("middle-left", "左中"), ("右侧", "右中"),
+    # already canonical, padded
+    ("  右下 ", "右下"), ("中央", "中央"),
+])
+def test_scorer_normalizes_hand_written_locations(written, canonical):
+    assert scoring.normalize_location(written) == canonical
+    assert canonical in scoring.CANONICAL_LOCATIONS
+
+
+@pytest.mark.parametrize("unreadable", ["左右", "top bottom", "nowhere", "随便", "左上/右下"])
+def test_scorer_keeps_unreadable_locations_unmatched(unreadable):
+    # no guessing: an unreadable or contradictory location only equals itself, never a canonical name
+    assert scoring.normalize_location(unreadable) == unreadable.strip()
+    assert not any(scoring.locations_match(c, unreadable) for c in scoring.CANONICAL_LOCATIONS)
+
+
+def test_scorer_location_synonyms_count_as_match_but_wrong_place_does_not():
+    key = ("id,visible,expectedLocation,sha256\n"
+           f"a.png,1,居中,{'a' * 64}\nb.png,1,左上角,{'b' * 64}\nc.png,1,top-right,{'c' * 64}\nd.png,1,中心,{'d' * 64}\n").encode("utf-8")
+    sealed = [_item("a" * 64, "visible", loc="中央"), _item("b" * 64, "visible", loc="左上"),
+              _item("c" * 64, "visible", loc="右上"), _item("d" * 64, "visible", loc="右下")]
+    m = scoring.score(sealed, scoring.parse_answer_key(key), "machine")
+    assert (m["locationChecked"], m["locationCorrect"]) == (4, 3)
+    assert [r["locationMatch"] for r in m["rows"]] == [True, True, True, False]
+    assert [r["truthLocationNormalized"] for r in m["rows"]] == ["中央", "左上", "右上", "中央"]
+    assert [r["truthLocation"] for r in m["rows"]] == ["居中", "左上角", "top-right", "中心"]   # raw answer kept as written
+    assert m["strictCorrect"] == 3 and m["counts"]["TP"] == 4
+    assert scoring.locations_match(None, "") is False and scoring.locations_match(None, None) is False
+
+
 @pytest.mark.parametrize("bad", [
     b"id,visible,expectedLocation,sha256\nx.png,maybe,,%s\n" % (b"a" * 64),
     b"id,visible,expectedLocation,sha256\nx.png,1,,short\n",

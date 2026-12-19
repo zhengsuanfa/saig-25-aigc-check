@@ -140,7 +140,7 @@ def run_blind_case(rec: Recorder, case: dict) -> dict:
     if pred == "failed":
         return {"result": result, "verdict": "fail", "basis": "处理失败，按错误计"}
     ok_vis = (pred == "visible") == truth["visible"]
-    ok_loc = (not truth["visible"]) or (result["location"] == truth["location"])
+    ok_loc = (not truth["visible"]) or scoring.locations_match(result["location"], truth["location"])
     verdict = "pass" if ok_vis and ok_loc else "fail"
     basis = f"预测 {'有标识' if pred == 'visible' else '未检出'}{('·' + str(result['location'])) if pred == 'visible' else ''}；" \
             f"答案 {'有标识·' + truth['location'] if truth['visible'] else '无标识'}"

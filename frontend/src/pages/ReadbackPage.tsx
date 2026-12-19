@@ -10,8 +10,8 @@ const FIELD_HELP: Record<string, string> = {
   ContentProducer: '生成合成服务提供者名称或编码',
   ProduceID: '内容制作编号',
   ReservedCode1: '预留字段 1（生成方安全防护信息，可空）',
-  ContentPropagator: '内容传播服务提供者（首次写入同 ContentProducer）',
-  PropagateID: '内容传播编号（首次写入同 ProduceID）',
+  ContentPropagator: '内容传播服务提供者（GB 45438-2025 附录 E 注 1：生成方首次写入时同 ContentProducer）',
+  PropagateID: '内容传播编号（附录 E 注 1：生成方首次写入时同 ProduceID）',
   ReservedCode2: '预留字段 2（传播方安全防护信息，可空）',
 }
 
@@ -51,6 +51,8 @@ export default function ReadbackPage() {
   useEffect(() => { load() }, [load])
 
   const artifact = useMemo(() => arts.find((a) => a.id === artifactId) || null, [arts, artifactId])
+  // propagation elements the server filled from the producer elements (GB 45438-2025 Annex E b) note 1)
+  const filledFrom: Record<string, string> = Object.fromEntries(((artifact?.params?.propagationFilled || []) as { field: string; from: string }[]).map((f) => [f.field, f.from]))
   const sources = arts.filter((a) => a.kind === 'authorized_copy')
   // already-written copies are listed too, so the refusal (one implicit label only, never overwritten) can be shown
   const labelled = arts.filter((a) => a.kind === 'metadata_copy')
@@ -134,6 +136,11 @@ export default function ReadbackPage() {
               <input id="m-pid" className="input mono" value={form.ProduceID} onChange={(e) => setForm({ ...form, ProduceID: e.target.value })} data-testid="produce-id" />
               <label htmlFor="m-r1">ReservedCode1</label>
               <input id="m-r1" className="input mono" value={form.ReservedCode1} onChange={(e) => setForm({ ...form, ReservedCode1: e.target.value })} placeholder="可空" />
+              <span>传播方要素</span>
+              <div className="col" style={{ gap: 4 }} data-testid="propagation-note">
+                <span className="mono">ContentPropagator = {form.ContentProducer || '（随 ContentProducer）'}　·　PropagateID = {form.ProduceID || '（随 ProduceID）'}</span>
+                <span className="muted" style={{ fontSize: 14 }}>将同时写为传播方：GB 45438-2025 第 6.1 条要求 5 个要素齐全，附录 E b) 注 1 规定生成方首次写入时，传播方要素与生成方一致、传播编号与制作编号一致。本工具只做首次写入，取值只来自上面你填写的两项，不另行生成或虚构传播方。</span>
+              </div>
             </div>
             <div className="alert warn"><ShieldAlert size={20} /><span className="grow">本工具未接入任何服务提供者凭据或编码登记系统：ContentProducer 由你填写、不会被核验，写入结果只证明“格式写入并可读回”，<b>不构成合规结论</b>。请勿填写他人的提供者编码或虚构背书。</span></div>
             <label className="checkline"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} data-testid="meta-rights" /> 我确认对该作品有写入元数据的权利或授权</label>
@@ -174,7 +181,7 @@ export default function ReadbackPage() {
                   {rb.rows.map((r) => (
                     <tr key={r.field} data-testid="readback-row" data-status={r.status}>
                       <td title={FIELD_HELP[r.field]}>{r.field}</td>
-                      <td>{r.expected || <span className="muted">（空）</span>}</td>
+                      <td>{r.expected || <span className="muted">（空）</span>}{filledFrom[r.field] && <div className="muted" style={{ fontSize: 13, fontFamily: 'var(--font)' }} data-testid="filled-note">按附录 E 注 1 取自 <span className="mono">{filledFrom[r.field]}</span></div>}</td>
                       <td>{r.actual === null ? <span className="muted">未读到</span> : r.actual || <span className="muted">（空）</span>}</td>
                       <td className="res">{r.status === 'match' ? <span className="status"><span className="dot ok"><Check size={16} strokeWidth={3} /></span>一致</span> : <span className="status"><span className="dot err"><X size={16} /></span>{r.status === 'missing' ? '缺失' : '不一致'}{r.reason ? `：${r.reason}` : ''}</span>}</td>
                     </tr>
