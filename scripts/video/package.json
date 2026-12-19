@@ -1,0 +1,13 @@
+{
+  "name": "yinhe-video",
+  "private": true,
+  "type": "module",
+  "description": "评审演示视频录制脚本（只录制用，不属于产品运行时）",
+  "scripts": {
+    "q25": "node q25.mjs",
+    "q25:preview": "node q25.mjs --preview"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

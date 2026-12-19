@@ -61,6 +61,20 @@ test('J06 deep link opens the product inside the demo space', async ({ page }) =
   await expect(page.getByTestId('done-note')).toContainText('20/20')
 })
 
+test('J06b script links 3/4 open the authorised sample even when blind-20 holds the same bytes (SHA-256 dedup)', async ({ page }) => {
+  await page.goto('/judge')
+  // blind-20 carries authorized.png's exact bytes under another name, so the demo load dedups it into that work;
+  // the link must follow the upload, not the work's first file name.
+  await expect(page.getByTestId('script-3')).toContainText('补标 authorized.png')
+  await page.getByTestId('script-3').click()
+  await expect(page).toHaveURL(/\/works\/wk_[^/]+\/label\?space=demo/)
+  await expect(page.getByTestId('label-preview')).toBeVisible()
+  await page.goto('/judge')
+  await page.getByTestId('script-4').click()
+  await expect(page).toHaveURL(/\/works\/wk_[^/]+\/readback\?space=demo/)
+  await expect(page.getByTestId('write-copy')).toBeVisible()
+})
+
 test('J07 case runner: 25-21..25-23 execute for real, verdicts and evidence; JSON report download', async ({ page }) => {
   test.setTimeout(300_000)
   await page.goto('/judge')

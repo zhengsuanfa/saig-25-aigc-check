@@ -22,3 +22,9 @@ frontend/test-results/
 frontend/playwright-report/
 .run/
 *.tsbuildinfo
+提交视频/
+# 录屏工具来自另一个项目（T02），不随本仓库发布；本仓库只提交第 25 题自己的录制脚本 q25.mjs
+scripts/video/*
+!scripts/video/q25.mjs
+!scripts/video/package.json
+!scripts/video/package-lock.json

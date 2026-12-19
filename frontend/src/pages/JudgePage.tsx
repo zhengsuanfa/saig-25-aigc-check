@@ -24,6 +24,9 @@ export default function JudgePage() {
   const [session, setSession] = useState<SessionInfo | null>(storedSession('judge'))
   const [works, setWorks] = useState<Work[]>([])
   const [blindBatch, setBlindBatch] = useState<Batch | null>(null)
+  // The authorised sample's work id comes from the batch item it was uploaded as: blind-20 may hold the
+  // same bytes under another name, and SHA-256 dedup then keeps that work (and its first name).
+  const [authorizedWorkId, setAuthorizedWorkId] = useState<string | null>(null)
   const [seal, setSeal] = useState<Any>(null)
   const [score, setScore] = useState<Any>(null)
   const [cases, setCases] = useState<Any[]>([])
@@ -57,6 +60,8 @@ export default function JudgePage() {
       setWorks(w.items)
       const blind = b.items.find((x) => x.kind === 'blind') || null
       setBlindBatch(blind)
+      const authItem = b.items.filter((x) => x.kind !== 'blind').flatMap((x) => x.items).find((i) => i.uploadName === 'authorized.png' && i.workId)
+      setAuthorizedWorkId(authItem?.workId || null)
       setSeal(s.items.find((x: Any) => x.batchId === blind?.id) || null)
       setScore(sc.items.find((x: Any) => x.sealId === s.items.find((y: Any) => y.batchId === blind?.id)?.id) || null)
       setCases(c.items)
@@ -163,13 +168,14 @@ export default function JudgePage() {
 
   const goDemo = (path: string) => { setActiveRole('judge'); nav(path) }
 
-  const authorizedWork = works.find((w) => w.originalName === 'authorized.png')
+  const authorizedWork = works.find((w) => w.id === authorizedWorkId) || works.find((w) => w.originalName === 'authorized.png')
+  const authorizedAlias = authorizedWork && authorizedWork.originalName !== 'authorized.png' ? `（= ${authorizedWork.originalName}，哈希相同）` : ''
   const firstDetected = works.find((w) => ['detected', 'confirmed_present', 'review'].includes(w.explicitStatus))
   const scriptLinks = [
     { path: '/judge', label: '本页：题面与素材' },
     { path: '/?space=demo', label: '批量检查（演示空间）' },
     { path: firstDetected ? `/works/${firstDetected.id}/locate?space=demo` : '/?space=demo', label: firstDetected ? `定位 ${firstDetected.originalName}` : '先加载样本' },
-    { path: authorizedWork ? `/works/${authorizedWork.id}/label?space=demo` : '/?space=demo', label: authorizedWork ? '补标 authorized.png（含红线拦截）' : '先加载样本' },
+    { path: authorizedWork ? `/works/${authorizedWork.id}/label?space=demo` : '/?space=demo', label: authorizedWork ? `补标 authorized.png${authorizedAlias}（含红线拦截）` : '先加载样本' },
     { path: authorizedWork ? `/works/${authorizedWork.id}/readback?space=demo` : '/archive?space=demo', label: '读回比对 → 档案导出' },
   ]
 
