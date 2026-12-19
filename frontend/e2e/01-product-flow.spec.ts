@@ -82,6 +82,10 @@ test('P05-P07 authorised visible label on a new copy, then implicit label + inde
   await expect(page).toHaveURL(/artifact=art_/)
   await expect(page.getByTestId('match-summary')).toContainText('7/7')
   await expect(page.getByTestId('readback-row')).toHaveCount(7)
+  // M05: the readback flow effect sits on the two step lines only, is inert, and adds nothing to the table
+  await expect(page.getByTestId('fx-flow')).toHaveCount(2)
+  for (const l of await page.getByTestId('fx-flow').all()) { await expect(l).toHaveCSS('pointer-events', 'none'); await expect(l).toHaveAttribute('aria-hidden', 'true') }
+  expect(await page.getByTestId('readback-table').locator('.fx-layer').count()).toBe(0)
   await expect(page.getByTestId('readback-row').filter({ hasText: 'ContentPropagator' }).getByTestId('filled-note')).toContainText('取自 ContentProducer')
   await expect(page.getByTestId('readback-row').filter({ hasText: 'PropagateID' }).getByTestId('filled-note')).toContainText('取自 ProduceID')
   await expect(page.getByTestId('filled-note')).toHaveCount(2)

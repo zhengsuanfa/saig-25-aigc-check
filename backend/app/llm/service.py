@@ -150,8 +150,14 @@ def prepare_image(data: bytes, fmt: str, max_side: int) -> tuple[bytes, str]:
     return buf.getvalue(), "image/png"
 
 
-def run_second_opinion(conn: sqlite3.Connection, opinion_id: str, data: bytes, fmt: str, request_id: str | None = None) -> dict:
-    """Send one image, validate the structured answer, store it on the opinion row (never on the detection)."""
+LOCAL_LIMITS = ("LLM_LOCAL_RATE_LIMITED", "LLM_BUSY")
+_sleep = time.sleep  # tests replace this
+
+
+def run_second_opinion(conn: sqlite3.Connection, opinion_id: str, data: bytes, fmt: str, request_id: str | None = None,
+                       requeue_local: bool = False) -> dict:
+    """Send one image, validate the structured answer, store it on the opinion row (never on the detection).
+    requeue_local (background batches): a local limit puts the row back to 'queued' instead of failing it."""
     op = one(conn, "SELECT * FROM second_opinions WHERE id=?", (opinion_id,))
     s = settings()
     conn.execute("UPDATE second_opinions SET status='running' WHERE id=?", (opinion_id,))
@@ -170,8 +176,11 @@ def run_second_opinion(conn: sqlite3.Connection, opinion_id: str, data: bytes, f
     except LlmError as e:
         cid = record_call(conn, op["workspace_id"], "second_opinion", error=e, model=s.vision_model, request_id=request_id,
                           repairs=int(e.details.get("repairs", 0)))
-        conn.execute("UPDATE second_opinions SET status='failed', error_code=?, error_message=?, llm_call_id=?, finished_at=? WHERE id=?",
-                     (e.code, json.dumps(error_payload(e), ensure_ascii=False), cid, now_iso(), opinion_id))
+        if requeue_local and e.code in LOCAL_LIMITS:
+            conn.execute("UPDATE second_opinions SET status='queued', error_code=?, llm_call_id=? WHERE id=?", (e.code, cid, opinion_id))
+        else:
+            conn.execute("UPDATE second_opinions SET status='failed', error_code=?, error_message=?, llm_call_id=?, finished_at=? WHERE id=?",
+                         (e.code, json.dumps(error_payload(e), ensure_ascii=False), cid, now_iso(), opinion_id))
         raise
     last = meta["calls"][-1]
     cid = record_call(conn, op["workspace_id"], "second_opinion", result={**last, "latencyMs": meta["latencyMs"],
@@ -185,8 +194,8 @@ def run_second_opinion(conn: sqlite3.Connection, opinion_id: str, data: bytes, f
     result["meta"] = {"model": meta["model"], "repairs": meta["repairs"], "latencyMs": meta["latencyMs"],
                       "upstreamRequestId": meta["upstreamRequestId"], "calls": len(meta["calls"]), "guardDropped": dropped,
                       "source": f"SAIG {meta['model']}（外部大模型，第二意见）", "disclaimer": prompts.DISCLAIMER}
-    conn.execute("UPDATE second_opinions SET status='ok', model=?, result_json=?, llm_call_id=?, finished_at=? WHERE id=?",
-                 (meta["model"], json.dumps(result, ensure_ascii=False), cid, now_iso(), opinion_id))
+    conn.execute("UPDATE second_opinions SET status='ok', model=?, result_json=?, llm_call_id=?, error_code=NULL, error_message=NULL, "
+                 "finished_at=? WHERE id=?", (meta["model"], json.dumps(result, ensure_ascii=False), cid, now_iso(), opinion_id))
     return result
 
 
@@ -194,9 +203,15 @@ def run_second_opinion_async(db_path, opinion_id: str, data: bytes, fmt: str, re
     def task():
         conn = connect(db_path)
         try:
-            run_second_opinion(conn, opinion_id, data, fmt, request_id)
-        except LlmError:
-            pass  # stored on the row
+            # a batch larger than the per-minute budget waits for the window instead of failing (bounded: ~6 min)
+            for attempt in range(6):
+                try:
+                    run_second_opinion(conn, opinion_id, data, fmt, request_id, requeue_local=attempt < 5)
+                    break
+                except LlmError as e:
+                    if e.code not in LOCAL_LIMITS or attempt == 5:
+                        break  # stored on the row
+                    _sleep(min(65.0, (e.retry_after or 5.0) + 0.5))
         except Exception as exc:  # never leave a row "running"
             conn.execute("UPDATE second_opinions SET status='failed', error_code='INTERNAL_ERROR', error_message=?, finished_at=? WHERE id=?",
                          (json.dumps({"code": "INTERNAL_ERROR", "message": type(exc).__name__}), now_iso(), opinion_id))

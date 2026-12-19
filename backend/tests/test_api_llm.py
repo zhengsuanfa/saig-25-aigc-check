@@ -251,3 +251,29 @@ def test_blind_eligible_scope_counts_unrequested_as_pending(judge, fake):
     seal = judge.post(f"/judge/blind/{imp['id']}/seal").json()
     assert "saigRequested" not in seal["payload"]   # no opinion exists -> no SAIG set at all
     assert fake.requests == []
+
+
+def test_blind_batch_over_the_minute_budget_waits_instead_of_failing(judge, monkeypatch):
+    f = FakeSaig()
+    c = SaigClient(LlmSettings(base_url="https://saig.invalid/v1", api_key=KEY, text_model="text-m", vision_model="vision-m",
+                               max_retries=0, max_repairs=0, rate_per_min=1), transport=httpx.MockTransport(f), sleep=lambda s: None)
+    service.set_client(c)
+    waits: list = []
+
+    def fake_sleep(seconds):          # instead of waiting a real minute, open the client's window
+        waits.append(seconds)
+        c._window.clear()
+    monkeypatch.setattr(service, "_sleep", fake_sleep)
+    try:
+        a, b = labelled_png(seed=891, text="AI生成", corner="右下"), plain_png(892, w=640, h=420)
+        imp = judge.post("/judge/blind/import", files=[("files", ("A.png", a, "image/png")), ("files", ("B.png", b, "image/png"))]).json()
+        drain()
+        judge.put("/settings/second-opinion", json={"enabled": True})
+        q = judge.post(f"/judge/blind/{imp['id']}/second-opinions", json={"scope": "all", "consent": CONSENT})
+        assert q.status_code == 202 and q.json()["queued"] == 2
+        counts = _wait_opinions(judge, imp["id"], 2)
+        assert counts["ok"] == 2 and counts["failed"] == 0 and waits   # paced by the window, not failed
+        items = judge.get(f"/second-opinions?batchId={imp['id']}").json()["items"]
+        assert all(i["errorCode"] is None for i in items)
+    finally:
+        service.set_client(None)

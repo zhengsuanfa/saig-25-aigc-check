@@ -210,8 +210,8 @@ def batch_opinions(batch_id: str, body: BatchOpinionIn, request: Request, p: Pri
     if body.dryRun:
         return {"batchId": batch_id, "scope": body.scope, "wouldSend": len(targets), "paidCalls": len(targets), "host": service.settings().host}
     consent = _require_consent(body.consent, f"盲测批次中的 {len(targets)} 张图片")
-    for _ in targets:
-        _paid_limit(p)
+    # one batch request = one limiter token; the images themselves are paced by the client's per-minute window
+    limiter.check("saig-batch", p.workspace_id or "anon", 3)
     ids = []
     with tx(conn):
         for w, det in targets:

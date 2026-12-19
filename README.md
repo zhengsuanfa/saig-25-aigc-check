@@ -103,8 +103,26 @@ rm -rf backend/.test-data frontend/test-results frontend/playwright-report
 | ExifTool | 13.69 | SourceForge（exiftool.org 镜像），SHA-256 校验 | Perl Artistic / GPL | 21 MB 解压 | 独立元数据读取器（独立 Perl 进程） |
 | React / react-router-dom / lucide-react / Vite / TypeScript | 见 package-lock.json | npm | MIT / ISC | node_modules 129 MB | 前端 |
 | @playwright/test | 1.66.1 | npm | Apache-2.0 | 随 node_modules | 端到端（使用系统 Chrome，不另下浏览器） |
+| three（+ @types/three，仅类型） | 0.187.0 | npm | MIT | node_modules 23 MB；构建后按需加载块 `fx-three-*.js` 514.9 kB（gzip 128.0 kB），主包只增 5.3 kB（gzip 2.5 kB） | 识别扫描与读回流动的轻量动效（见下节） |
 
 Python 虚拟环境共约 250 MB。OCR、补标、隐式标识写入与读回全部在本机完成；唯一的外部能力是可选的 SAIG 大模型（见下节），默认不调用。
+
+## 动效（three.js，装饰层）
+
+只在两处、轻量：
+
+- 定位屏：图片载入、检测进行中时，原图上有一道翡翠绿扫描带扫过；选中别的识别框时，400% 放大框里也会扫一下。
+- 读回屏：写入副本或重新读回进行中时，“写入副本 → 重新打开副本 → 读取元数据”之间的连线上有流动的小点。
+
+识别框、表格和文字始终在最上层，不透明度很低，不做大屏式装饰，也不把检测包装成版权确权。
+
+- **按需加载**：只有这两个页面、浏览器支持 WebGL、且没开“减少动态效果”时，才动态 `import()` 一个只含 6 个 three 类的小块（`frontend/src/components/fx-three.ts`）。列表页、评委页不加载。
+- **静态兜底**：没有 WebGL、three 加载失败或系统设为减少动态效果时，换成静态描边（扫描）或虚线（流动），不下载 three。
+- **不打扰操作**：图层是 `pointer-events: none`、`aria-hidden`，没有 tabindex，识别框的 z-index 在它之上。点击与键盘焦点都不受影响。
+- **省资源**：页面隐藏或图层滚出视口时暂停渲染；动画结束后停掉循环；卸载时释放 geometry、material、renderer 并主动丢弃 WebGL 上下文。
+- **不进成果**：动效只是界面上的兄弟 DOM 层，不进入任何副本、导出、报告或元数据。补标与写入都在服务端对原始像素完成，打印样式也隐藏它。
+- **测试**：E2E M01–M04（WebGL 路径、懒加载、点击穿透与焦点、离开即释放；减少动态效果与无 WebGL 两条兜底路径都断言不下载 three；隐藏时暂停），P05–P07 内的 M05（读回流动层惰性、不进表格），R01 在 1440/1280/390/375/320 下零横向溢出、零控制台错误。
+- **截图**：`evidence/motion/locate-scan.png`、`locate-reduced-motion.png`、`readback-flow.png`
 
 ## SAIG 大模型（可选外部能力，计费，默认不调用）
 
@@ -115,7 +133,7 @@ Python 虚拟环境共约 250 MB。OCR、补标、隐式标识写入与读回全
    - 服务端对输出做规则拦截：法律结论、服务提供者身份或编号、去除/遮挡/淡化标识类语句会被删除，并显示拦截了几句。
    - 每条说明都附“本说明由外部大模型生成，仅供人工复核参考；登记和检测不是法律意见，也不是版权确权。”
 
-盲测默认只用本地检测，封存流程不变。评委在封存前明确开启并确认费用后，可以把批次（只送待复核/低置信度，或全部）送 SAIG；先用 `dryRun` 算出张数再确认。SAIG 结果作为第三套预测一起封存、单独计分；没送的按待复核计入分母，失败的按失败计入分母。本地两套成绩不受影响。
+盲测默认只用本地检测，封存流程不变。评委在封存前明确开启并确认费用后，可以把批次（只送待复核/低置信度，或全部）送 SAIG；先用 `dryRun` 算出张数再确认；超过每分钟上限时排队等待，不当作失败。SAIG 结果作为第三套预测一起封存、单独计分；没送的按待复核计入分母，失败的按失败计入分母。本地两套成绩不受影响。
 
 ### 改动文件
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Lock, Check, X, RefreshCw, FolderOpen, Download, FileSearch, Loader2, AlertTriangle, ShieldAlert } from 'lucide-react'
 import { api, ApiError, downloadFile, errText, type Artifact, type Readback, type Work } from '../api'
 import { AuthedImg, fmtTime, useToast } from '../hooks'
+import { Fx } from '../components/Fx'
 import { FootNote, PageHeader } from '../components/Shell'
 
 const FIELD_HELP: Record<string, string> = {
@@ -168,9 +169,9 @@ export default function ReadbackPage() {
           <>
             <div className="stepper" aria-label="读回步骤">
               <div className={`step ${artifact ? '' : 'pending'}`}><span className="dot ok"><Check size={22} strokeWidth={3} /></span> 写入副本</div>
-              <span className="step-line" />
+              <span className="step-line"><Fx variant="flow" active={busy} /></span>
               <div className={`step ${rb?.fileSha256 ? '' : rb?.status === 'error' ? 'error' : 'pending'}`}><span className="dot ok">{rb?.status === 'error' ? <X size={22} /> : <Check size={22} strokeWidth={3} />}</span> 重新打开副本</div>
-              <span className="step-line" />
+              <span className="step-line"><Fx variant="flow" active={busy} /></span>
               <div className={`step ${rb?.status === 'match' ? '' : rb ? 'error' : 'pending'}`}><span className="dot ok">{rb && rb.status !== 'match' ? <X size={22} /> : <Check size={22} strokeWidth={3} />}</span> 读取元数据</div>
             </div>
             {rb?.status === 'error' && <div className="alert error" role="alert">读回失败：{rb.errorMessage}（{rb.errorCode}）</div>}

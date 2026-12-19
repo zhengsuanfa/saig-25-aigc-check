@@ -53,6 +53,8 @@ SCOPE = [
     {"item": "GB 45438-2025 附录 E 隐式标识写入新副本（XMP TC260:AIGC），ExifTool 独立进程读回逐字段比对", "state": "done"},
     {"item": "来源登记、证据附件、CSV 导出与重新导入校验（BOM、防公式注入、脱敏）", "state": "done"},
     {"item": "盲测：导入→封存预测与原图哈希→隔离评分（人工纠正前后分别报告）", "state": "done"},
+    {"item": "SAIG 大模型（可选、计费、默认关闭）：待复核/低置信度作品的视觉第二意见，复核说明与来源摘要；逐次确认上传与计费，结果单独记录、单独计分", "state": "done"},
+    {"item": "轻量动效：识别扫描与读回流动（three.js 按需加载，无 WebGL 或减少动态效果时静态兜底）", "state": "done"},
     {"item": "服务提供者真实编码/凭据核验", "state": "blocked", "note": "无公开登记系统与真实凭据；写入结果标注“未核验、非合规结论”"},
     {"item": "与经授权的真实 AIGC 平台导出图交叉验证隐式标识读取", "state": "blocked", "note": "无授权真实样本；测试卡不是法定合规样例"},
     {"item": "WebP/TIFF/GIF/HEIF 元数据写入", "state": "not_done", "note": "仅支持 PNG/JPEG 写入；WebP 可检测不可写"},

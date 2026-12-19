@@ -55,6 +55,35 @@
 | 预测与原图哈希先封存，隔离评分，机器 / 人工分别报告，失败与待复核计入分母；评委手写答案的位置写法（居中/中间/正中/中心/center/middle、左上角/top-left 等）在评分端按九宫格归一后比对，封存的预测不改，无法识别的写法不算对 | I `test_blind20.py`；A `test_small_blind_run_machine_vs_human_with_uploaded_key`、`test_uploaded_key_with_hand_written_locations_is_normalized`；U `test_scorer_counts_pending_and_failed_in_denominator`、`test_scorer_normalizes_hand_written_locations`（37 种写法）、`test_scorer_keeps_unreadable_locations_unmatched`、`test_scorer_location_synonyms_count_as_match_but_wrong_place_does_not`；A `test_isolation.py::test_answer_key_named_only_in_judge_scoring_modules`、`test_business_code_never_mentions_answers_or_scoring`、`test_importing_business_modules_does_not_load_scorer` |
 | 导出 JSON / CSV / 打印报告，注明示例分非老师打分 | A `test_report_json_and_csv`；E J07 |
 
+## SAIG 大模型接入（2026-12-19 追加，计费外部能力，默认不调用）
+
+| 要求 | 实现 | 测试 |
+|---|---|---|
+| 单一服务端模型服务，集中配置文本/视觉模型、超时、并发；支持系统提示词与多轮 | `app/llm/config.py`、`client.py`、`service.run_assist`（`assist_threads` 存多轮，≤ 6 轮） | U `test_unit_llm.py`；A `test_review_note_guarded_multi_turn_and_limit` |
+| 先实测网关哪些模型能读图 | qwen4-max、qwen3.8-max、qwen3.7-plus、qwen3.8-flash、kimi-k3.1-pro、glm-5.4 实测读出图中文字（README 表） | 真实：6 次计费调用（开发时一次性探测） |
+| 结构化输出校验、有限修复、失败明示 | `structured.py`（pydantic 校验，修复 ≤ `SAIG_MAX_REPAIRS`，用尽报 `LLM_SCHEMA_INVALID`，不使用未校验内容） | U `test_schema_repair_then_success`、`test_schema_gives_up_after_max_repairs`；A `test_second_opinion_schema_failure_is_explicit` |
+| 超时、并发上限、限流；401/403/429/5xx/超时分别归类；重试有限，401/403 不重试；requestId；日志脱敏 | `client.py` | U `test_auth_and_client_errors_are_not_retried`（401/403/400）、`test_429_retried_with_retry_after_then_gives_up`、`test_5xx_then_success_and_retry_after_is_capped`、`test_timeout_and_network_errors_are_bounded`、`test_local_rate_limit`、`test_concurrency_cap_rejects_when_queue_wait_expires`、`test_logs_never_contain_the_key`；A `test_upstream_errors_are_classified_and_logged` |
+| 前端只调自有后端；`/ready` 与评委页如实显示真实可用 / 未配置 / 上游故障 | `/llm/status`（不计费 GET /models 探测，60 s 缓存）、`/ready.components.llm`、评委页状态行与 SAIG 卡 | A `test_not_configured_is_reported_and_refused`、`test_status_probe_uses_unbilled_models_call_and_hides_key`、`test_ready_reports_real_components`；E S01 |
+| 默认 test-all 不调用付费 API；真实联调在 test-real 并记录调用数 | `conftest.py` 清 `SAIG_*`、不读 `.env`；`test-stack.sh` 只在 `SAIG_REAL=1` 读 `.env`；`tools/saig_real.py`、`e2e-real/saig-ping.spec.ts` | test-real：3 次 API 计费调用 + 1 次浏览器链路计费调用 + 1 次不计费 GET /models |
+| 真实链路 浏览器→自有后端→SAIG 发送“只回复 SAIG OK” | 评委页“SAIG 联通测试” | 真实：`evidence/saig/ping-browser.json`、`ping-e2e.png/.json` |
+| 视觉第二意见：只限待复核/低置信度、用户逐张点击、写明上传与计费并确认、仅作参考单独记录、不覆盖本地结论、默认关闭 | `POST /second-opinions`、`second_opinions` 表、定位屏面板与确认弹窗；只发重新编码像素 | A `test_second_opinion_default_off_consent_and_eligibility`；U `test_prepare_image_sends_pixels_only`；E S02（未勾选两项不发送、取消不发送）；真实：`evidence/saig/second-opinion-browser.json` |
+| 文字辅助：不出法律结论、不虚构提供者身份或编号、保留“不是法律意见” | 提示词规则 + `guard.py` 删除越界句 + 固定免责声明；只发脱敏字段 | U `test_guard_drops_legal_provider_and_label_defeat_sentences`、`test_guard_defeat_targets_the_act_not_descriptions`（含一句真实误拦回归）、`test_prompts_ask_only_for_description_and_contain_no_label_defeat_use`；A `test_source_summary_sends_masked_fields_only`；真实：`evidence/saig/review-note-browser.json` |
+| 盲测默认只用本地；评委显式开启 SAIG 时两套成绩分开，失败和待定计入分母 | 封存时 `saig` 作为第三套预测；`scoring.score(..., 'saig')`，未送 = 待复核，失败 = 失败 | A `test_blind_saig_set_is_sealed_and_scored_separately`、`test_blind_eligible_scope_counts_unrequested_as_pending`；test-real 盲测 20/20（只用本地）不回退 |
+| 红线不变：无任何去除/遮挡/冲淡标识能力，提示词里也没有此类用途 | 无相关接口；提示词经测试不含此类词；输出中此类语句被删除 | U `test_prompts_ask_only_for_description_and_contain_no_label_defeat_use`；A `test_openapi_lists_every_required_path_and_no_removal_api` |
+
+## 动效（three.js）
+
+| 要求 | 测试 |
+|---|---|
+| 动态 import、只在需要的页面加载 | E M01（列表页不加载、定位页才加载 `fx-three` 块） |
+| 无 WebGL 静态兜底 | E M03（`getContext('webgl*')` 返回 null → `static`，不下载 three，页面可用） |
+| 尊重 prefers-reduced-motion | E M02（`reduced`，不下载 three） |
+| 页面隐藏暂停 | E M04（`visibilitychange` → `paused`，恢复后继续） |
+| 卸载释放资源 | E M01（离开页面后无 `.fx-layer`、无 canvas） |
+| 不阻挡点击和键盘焦点 | E M01（识别框中心 `elementFromPoint` 命中识别框、可点击、可聚焦；图层无 tabindex）；M05（读回层惰性） |
+| 不写进副本、导出或元数据 | 结构上是界面 DOM 层；P05–P07、P11–P12 的下载字节读回与 CSV 解析不变 |
+| 1440/1280/390/375/320 零控制台错误、全部既有 E2E 通过 | E R01 ×5；全量 E2E |
+
 ## 人工验收与阻塞
 
 | 项 | 状态 |

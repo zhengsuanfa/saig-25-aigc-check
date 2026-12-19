@@ -165,7 +165,7 @@ select.filter { height: 50px; border-radius: 14px; border: 1px solid #d8e2dd; pa
 .bbox.selected { border-color: #ff5a1f; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.35); }
 .bbox.review { border-color: #2fbf7d; }
 .bbox.drawing { border-color: #2fbf7d; border-style: dashed; }
-.zoom-box { border-radius: 14px; overflow: hidden; background: var(--mint-100); height: 190px; display: grid; place-items: center; }
+.zoom-box { position: relative; border-radius: 14px; overflow: hidden; background: var(--mint-100); height: 190px; display: grid; place-items: center; }
 .zoom-box canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 .kv { display: grid; grid-template-columns: 34px 120px 1fr; align-items: center; gap: 8px 10px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 19px; }
 .kv svg { color: var(--ink-2); }
@@ -186,7 +186,7 @@ select.filter { height: 50px; border-radius: 14px; border: 1px solid #d8e2dd; pa
 .stepper { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 18px 0; flex-wrap: wrap; }
 .step { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 700; color: var(--ink); }
 .step .dot { width: 40px; height: 40px; }
-.step-line { width: 120px; height: 3px; background: #7fd0a8; border-radius: 2px; }
+.step-line { position: relative; width: 120px; height: 3px; background: #7fd0a8; border-radius: 2px; }
 .step.pending .dot { background: #c7cecb; }
 .step.error .dot { background: #d24c3f; }
 .segmented { display: inline-flex; background: var(--mint-50); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
@@ -330,3 +330,12 @@ pre.json { white-space: pre-wrap; word-break: break-word; font-family: var(--mon
 .saig-result ul { margin: 0; padding-left: 20px; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 15px; min-height: 40px; cursor: pointer; }
 .check-row input { width: 20px; height: 20px; }
+
+/* ---------- decorative motion (three.js, dynamic import; never interactive, never in exports) ---------- */
+.fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; border-radius: inherit; }
+.viewer-wrap .bbox { z-index: 2; }
+.step-line .fx-layer { inset: -12px 0; border-radius: 0; }
+.fx-static { position: absolute; inset: 0; }
+.fx-static-scan { box-shadow: inset 0 0 0 2px rgba(26, 158, 107, 0.45); border-radius: inherit; }
+.fx-static-flow { top: 50%; bottom: auto; height: 3px; transform: translateY(-50%); background: repeating-linear-gradient(90deg, #1a9e6b 0 6px, transparent 6px 14px); }
+@media print { .fx-layer { display: none; } }

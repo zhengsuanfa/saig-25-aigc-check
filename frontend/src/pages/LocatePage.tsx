@@ -6,6 +6,7 @@ import { AuthedImg, fmtTime, usePoll, useToast } from '../hooks'
 import { FootNote, PageHeader } from '../components/Shell'
 import { ExplicitStatus, ImplicitStatus } from '../components/Status'
 import { AssistPanel, SecondOpinionPanel } from '../components/Saig'
+import { Fx } from '../components/Fx'
 
 function locationOf(b: BBox) {
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2
@@ -36,6 +37,11 @@ export default function LocatePage() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [imgReady, setImgReady] = useState(0)
+  // a short sweep after the image appears and after a different region is selected (decorative only)
+  const [sweep, setSweep] = useState(false)
+  const pulse = useCallback(() => { setSweep(true); window.setTimeout(() => setSweep(false), 1400) }, [])
+  const [zoomSweep, setZoomSweep] = useState(false)
+  useEffect(() => { setZoomSweep(true); const t = window.setTimeout(() => setZoomSweep(false), 900); return () => window.clearTimeout(t) }, [sel, drawn])
 
   const load = useCallback(async () => {
     try {
@@ -136,7 +142,8 @@ export default function LocatePage() {
             <div style={{ overflow: 'auto', borderRadius: 16, maxHeight: '70vh' }}>
               <div ref={wrapRef} className="viewer-wrap" style={{ width: `${zoom * 100}%`, cursor: drawMode ? 'crosshair' : 'default', touchAction: drawMode ? 'none' : 'auto' }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} data-testid="viewer">
-                <AuthedImg imgRef={imgRef} src={work.fileUrl} alt={`${work.originalName} 原图`} onLoad={() => setImgReady((n) => n + 1)} />
+                <AuthedImg imgRef={imgRef} src={work.fileUrl} alt={`${work.originalName} 原图`} onLoad={() => { setImgReady((n) => n + 1); pulse() }} />
+                <Fx variant="scan" active={sweep || ['queued', 'processing'].includes(work.explicitStatus)} />
                 {cands.map((cd, i) => (
                   <button key={i} className={`bbox ${cd.kind === 'weak' ? 'weak' : ''} ${i === sel && !drawn ? 'selected' : ''}`} data-testid="bbox"
                     aria-label={`识别框 ${i + 1}：${cd.text}，${cd.location}，置信度 ${(cd.confidence * 100).toFixed(0)}%`}
@@ -156,7 +163,7 @@ export default function LocatePage() {
           </div>
           <aside className="col" aria-label="识别详情">
             <div className="row" style={{ fontSize: 22, fontWeight: 700 }}><ZoomIn size={26} aria-hidden /> 局部放大 400%</div>
-            <div className="zoom-box"><canvas ref={canvasRef} aria-label="所选区域 4 倍放大" role="img" /></div>
+            <div className="zoom-box"><canvas ref={canvasRef} aria-label="所选区域 4 倍放大" role="img" /><Fx variant="scan" active={zoomSweep} className="fx-zoom" /></div>
             <div>
               <div className="kv"><Tag size={24} aria-hidden /><span className="k">显式标识</span><span><ExplicitStatus status={work.explicitStatus} /></span></div>
               <div className="kv"><ScanText size={24} aria-hidden /><span className="k">识别文本</span><span data-testid="ocr-text">{drawn ? (text || '（人工画框）') : c ? c.text : '—'}</span></div>
