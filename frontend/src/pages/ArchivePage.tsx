@@ -170,16 +170,26 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
+  const closeFn = useRef(onClose)
+  closeFn.current = onClose
+  const idemKey = useRef(`exp-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+
   useEffect(() => {
     closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeFn.current()
     window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    let alive = true
     ;(async () => {
       setBusy(true)
-      try { setRes(await api<ExportResult>('/exports', { body: { format: 'csv' } })) } catch (e) { setErr(errText(e)) } finally { setBusy(false) }
+      // one export per dialog opening; the Idempotency-Key makes a StrictMode double-run or a retry replay the same export
+      try { const r = await api<ExportResult>('/exports', { body: { format: 'csv' }, headers: { 'Idempotency-Key': idemKey.current } }); if (alive) setRes(r) } catch (e) { if (alive) setErr(errText(e)) } finally { if (alive) setBusy(false) }
     })()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    return () => { alive = false }
+  }, [])
 
   const reimport = async (f: File) => {
     const fd = new FormData()

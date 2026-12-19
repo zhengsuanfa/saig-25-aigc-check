@@ -1,1 +1,0 @@
-{"root":["./src/api.ts","./src/hooks.tsx","./src/main.tsx","./src/components/shell.tsx","./src/components/status.tsx","./src/pages/archivepage.tsx","./src/pages/batchpage.tsx","./src/pages/helppage.tsx","./src/pages/judgepage.tsx","./src/pages/judgereport.tsx","./src/pages/labelpage.tsx","./src/pages/locatepage.tsx","./src/pages/readbackpage.tsx"],"version":"5.6.3"}
