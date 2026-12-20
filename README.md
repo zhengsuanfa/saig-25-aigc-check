@@ -43,7 +43,7 @@ A local checker for AI-generated images: visible labels, labelled copies, XMP im
 | 评审入口 | 地址 |
 |---|---|
 | 在线演示 | https://saig-25-aigc-check.netlify.app （静态只读快照，不调用模型，见「线上演示版」） |
-| 代码仓库 | https://github.com/zhengsuanfa/saig-25-aigc-check/tree/feat/saig-25 |
+| 代码仓库 | https://github.com/zhengsuanfa/saig-25-aigc-check （默认分支 main；飞书表单里的 feat/saig-25 分支链接内容相同） |
 | 演示视频 | 见下方「赛题对应」 |
 | 评委页面 | 线上 https://saig-25-aigc-check.netlify.app/judge ；本地运行后 http://127.0.0.1:5125/judge ；评委手册 [JUDGE.md](JUDGE.md) |
 
